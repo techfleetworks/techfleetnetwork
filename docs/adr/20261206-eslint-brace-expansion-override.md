@@ -1,4 +1,4 @@
-# 20261206 — Scope the brace-expansion override so it stops breaking ESLint repo-wide
+# 20261206 — Eliminate minimatch@3 so the brace-expansion pin stops breaking ESLint repo-wide
 
 - Status: Accepted
 - Date: 2026-12-06
@@ -41,63 +41,80 @@ single file; `[observed]` the lockfile resolves all four `minimatch@3.1.5` copie
 
 ## Decision
 
-Keep the global `brace-expansion@5.0.12` pin for the modern consumers that need it
-(notably `minimatch@10`, which requires `^5.0.5`), but **scope the eslint stack's
-`brace-expansion` to the patched 1.x line, `1.1.12`**, via nested overrides. Nested
-overrides are more specific than the top-level one, so they win within those subtrees:
+**Remove every `minimatch@3` from the tree by forcing a single flat `minimatch@10.2.5`
+override, and keep `brace-expansion@5.0.12` global.** With no CommonJS `minimatch@3` left,
+nothing in the tree calls `require("brace-expansion")` expecting a function, so the object
+export of `brace-expansion@5` can never throw — and `brace-expansion` stays at `5.0.12`
+everywhere, which is the version that carries the full 2026 ReDoS/DoS patch set:
 
 ```json
 "overrides": {
-  "brace-expansion": "5.0.12",
-  "eslint": { "brace-expansion": "1.1.12" },
-  "@eslint/eslintrc": { "brace-expansion": "1.1.12" },
-  "@eslint/config-array": { "brace-expansion": "1.1.12" },
-  "eslint-plugin-jsx-a11y": { "minimatch": "^3.1.2", "brace-expansion": "1.1.12" }
+  "minimatch": "10.2.5",
+  "brace-expansion": "5.0.12"
 }
 ```
 
-`1.1.12` is the **patched** release of the 1.x line (it carries the same ReDoS fix as
-5.0.12), so the security intent of the original pin is preserved — the fix splits the
-patch by major version instead of forcing one major onto consumers that cannot run it.
+(The prior `"minimatch": { ".": "10.2.5" }` pinned only the top-level copy; the flat form
+`"minimatch": "10.2.5"` applies to every nested copy, which is what eliminates the
+`minimatch@3.1.5` copies under `eslint-plugin-jsx-a11y` and the rest of the eslint stack.)
 
 **What the regenerated tree actually does** (`[observed]` from the post-install lockfile):
-pinning the eslint stack's `brace-expansion` to a compatible `1.1.12` clears the
-dependency conflict that had been _blocking_ the repo's pre-existing
-`"minimatch": { ".": "10.2.5" }` override from applying to the eslint stack. With the
-conflict gone, `eslint`, `@eslint/eslintrc`, and `@eslint/config-array` consolidate onto
-the hoisted `minimatch@10.2.5` (paired with `brace-expansion@5.0.12`, a compatible pair),
-and `eslint-plugin-jsx-a11y` keeps its own `minimatch@3.1.5` now paired with the patched
-`brace-expansion@1.1.12`. The invariant that matters holds: **no `minimatch@3` is left
-paired with `brace-expansion@5`** anywhere in the tree, which is the exact combination that
-threw `expand is not a function`. The four scoped entries are kept (not trimmed to just the
-jsx-a11y one) as a guard: if a later bump reintroduces `minimatch@3` under any eslint-stack
-package, the scoped `1.1.12` catches it instead of re-pairing it with `brace-expansion@5`.
+exactly **one** `minimatch` package remains, at `10.2.5`; **zero** `minimatch@3`; and every
+`brace-expansion` resolves to `5.0.12`. `minimatch@10` requires `brace-expansion@^5.0.5`, so
+`minimatch@10` + `brace-expansion@5.0.12` is the single compatible pair across the whole
+tree. ESLint, `@eslint/*`, `eslint-plugin-jsx-a11y`, and `glob` all consume `minimatch@10`.
+`[observed]` `npm run lint` (`eslint .`) completes (exit 0, 739 pre-existing warnings, 0
+errors) and ESLint's config-to-file matching — the code path that threw — runs clean.
+
+**Why not the scoped `brace-expansion@1.1.12` approach.** The first cut of this fix kept
+`minimatch@3` and scoped the eslint stack's `brace-expansion` to the patched 1.x release
+`1.1.12`. It restored the function export and fixed the crash, but `1.1.12` is **not**
+patched for the seven 2026 `brace-expansion` advisories that `5.0.12` fixes (GHSA-3jxr,
+GHSA-mh99, GHSA-rgw5, GHSA-qhr7, GHSA-6j4f, GHSA-f886, GHSA-q2hr). Introducing `be@1.1.12`
+therefore added seven advisories to `npm audit`, which the **required** `dependency-advisories`
+ruleset check (`.github/workflows/security.yml`) fails on. Fixing one required gate by
+breaking another is not a fix. Eliminating `minimatch@3` keeps `brace-expansion` at the
+fully-patched `5.0.12`, so this approach fixes the crash **and** adds no advisories.
+`[observed]` `main`'s own `npm audit` reports zero `brace-expansion` advisories on `5.0.12`.
 
 ## Considered options
 
-1. **Scope the override to the eslint stack (chosen).** Minimal, keeps the ReDoS fix on
-   every consumer, restores the function export `minimatch@3` needs. Cost: four extra
-   override entries to maintain until the eslint stack drops `minimatch@3`.
-2. **Remove the global pin entirely and let npm resolve naturally.** `^1.1.7` would
-   resolve to `1.1.12` (patched) and `^5.0.5` to `5.0.12`. Rejected: it relies on npm
-   picking the patched 1.x by default and silently drops the explicit, auditable record
-   that the ReDoS advisory is addressed on the 5.x consumers.
-3. **Upgrade the eslint stack's `minimatch@3` to `minimatch@10`.** Rejected: `minimatch@10`
-   has a different API than `3.x`; forcing it under ESLint risks breaking ESLint's own
-   glob behavior, a far larger blast radius than a scoped `brace-expansion` pin.
+1. **Force `minimatch@10` everywhere; keep `brace-expansion@5.0.12` (chosen).** Removes the
+   crash at its root (no CJS `minimatch@3` to mis-call `brace-expansion`), keeps the full
+   ReDoS/DoS patch set on every `brace-expansion`, and adds no advisories. Cost: relies on
+   the eslint stack and `eslint-plugin-jsx-a11y` working on `minimatch@10`'s API —
+   `[observed]` they do (full-project `eslint .` runs clean, jsx-a11y rules evaluate over the
+   real `.tsx` tree). This option was _rejected in the first draft_ on an unverified fear of
+   API breakage; verification showed the fear was unfounded, and it is strictly better than
+   the scoped-`be` option because it introduces no advisories.
+2. **Scope the eslint stack's `brace-expansion` to the patched 1.x `1.1.12`.** Fixes the
+   crash but reintroduces seven 2026 `brace-expansion` advisories (above), failing the
+   required `dependency-advisories` gate. Rejected: trades one required-gate failure for
+   another.
+3. **Remove the global `brace-expansion` pin and let npm resolve naturally.** Rejected: drops
+   the explicit, auditable record that the advisory is addressed, and still leaves
+   `minimatch@3` present (so the crash can reappear on any re-flatten).
 
 ## Consequences
 
 - **Good:** `npm run lint` (and the pre-commit / pre-push hooks) run again; the required
-  `ci / gate` can pass; auto-merge is unblocked repo-wide. The ReDoS patch stays on every
-  `brace-expansion` in the tree.
-- **Cost / to watch:** the four scoped entries are maintenance debt. When the eslint stack
-  no longer pulls `minimatch@3` (a future ESLint major), remove them. A Dependabot bump
-  that re-flattens `brace-expansion` could reintroduce the crash — the verification below
-  is the guard against a silent recurrence.
+  `ci / gate` can pass; `brace-expansion` stays fully patched at `5.0.12`, so this change
+  adds **zero** advisories to `dependency-advisories`. The flat `minimatch@10` pin also clears
+  the two pre-existing `minimatch@3` advisories as a side effect.
+- **Cost / to watch:** the flat `minimatch@10` override forces every consumer onto
+  `minimatch@10`'s API. `[observed]` the current tree (ESLint, jsx-a11y, glob) works on it;
+  a future dependency that needs `minimatch@3` semantics would break and must be handled
+  explicitly. A Dependabot bump that reintroduces `minimatch@3` **and** re-flattens
+  `brace-expansion` could revive the crash — the regression guard below is the defense.
 
 ## Confirmation
 
-- `[observed]` `npm install` regenerates `package-lock.json`; `node node_modules/eslint/bin/eslint.js <file>` exits 0 (was exit 2 / `TypeError: expand is not a function`).
-- `npm run lint` (`eslint .`) completes without the `minimatch` TypeError.
-- To prove the fix survives a clean CI install: `npm ci` then `npm run lint` from the committed lockfile.
+- `[observed]` `npm install` regenerates `package-lock.json`; the lockfile holds exactly one
+  `minimatch` (10.2.5), zero `minimatch@3`, and `brace-expansion` uniformly `5.0.12`.
+- `[observed]` `npm run lint` (`eslint .`) exits 0 (739 pre-existing warnings, 0 errors) —
+  was exit 2 / `TypeError: expand is not a function`.
+- `[observed]` the regression guard `scripts/ci/check-eslint-minimatch-brace-expansion-compat.mjs`
+  exits 0, and its 9-case smoke test passes; the guard fails closed if any `minimatch@3` is
+  ever re-paired with `brace-expansion@>=3`.
+- To prove the fix survives a clean CI install: `npm ci` then `npm run lint` from the
+  committed lockfile.
