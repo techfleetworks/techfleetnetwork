@@ -99,8 +99,11 @@ fully-patched `5.0.12`, so this approach fixes the crash **and** adds no advisor
 
 - **Good:** `npm run lint` (and the pre-commit / pre-push hooks) run again; the required
   `ci / gate` can pass; `brace-expansion` stays fully patched at `5.0.12`, so this change
-  adds **zero** advisories to `dependency-advisories`. The flat `minimatch@10` pin also clears
-  the two pre-existing `minimatch@3` advisories as a side effect.
+  adds **zero** advisories to `dependency-advisories`. `[observed]` the branch's unwaived
+  advisory set is **identical to `main`'s** (set-diff of the gate's GHSA list, empty both
+  ways) — so this PR is advisory-neutral. (It does **not** clear the two pre-existing
+  `minimatch` advisories: `minimatch@10.2.5` is still flagged for GHSA-g3hv-75wg-m249 and
+  GHSA-c859-jr93-m5j4, which remain the separate advisory-freeze work.)
 - **Cost / to watch:** the flat `minimatch@10` override forces every consumer onto
   `minimatch@10`'s API. `[observed]` the current tree (ESLint, jsx-a11y, glob) works on it;
   a future dependency that needs `minimatch@3` semantics would break and must be handled
