@@ -57,6 +57,7 @@ no audience mapping fails `check-bdd-runner`):
 | pending | 0 / 10 | resend-webhook | [resend-webhook](../supabase/functions/resend-webhook/resend-webhook.feature) | api-consumer, internal |
 | pending | 0 / 13 | techfleet-chat | [fleety-modes](../supabase/functions/techfleet-chat/fleety-modes.feature) | authenticated |
 | excluded-auth | 0 / 3 | auth | [auth-redirect](../src/features/auth/auth-redirect.feature) | anonymous, authenticated |
+| excluded-auth | 0 / 3 | auth-rebuild | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature) | authenticated, admin |
 | pending | 0 / 16 | public-class-detail | [public-class-detail](../supabase/functions/public-class-detail/public-class-detail.feature) | anonymous, admin, authenticated |
 | pending | 0 / 8 | public-courses | [public-courses](../supabase/functions/public-courses/public-courses.feature) | anonymous, authenticated |
 

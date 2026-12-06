@@ -62,6 +62,7 @@ export const FEATURE_AUDIENCES = {
   "supabase/functions/resend-webhook/resend-webhook.feature": ["api-consumer", "internal"],
   "supabase/functions/techfleet-chat/fleety-modes.feature": ["authenticated"],
   "src/features/auth/auth-redirect.feature": ["anonymous", "authenticated"],
+  "src/features/auth-rebuild/auth-settings-registry.feature": ["authenticated", "admin"],
   "supabase/functions/public-class-detail/public-class-detail.feature": ["anonymous", "admin", "authenticated"],
   "supabase/functions/public-courses/public-courses.feature": ["anonymous", "authenticated"],
 };
