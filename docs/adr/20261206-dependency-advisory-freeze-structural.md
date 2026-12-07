@@ -99,6 +99,18 @@ correctly). This is the same mechanism as PR #539 (flat minimatch + drop the nes
 **patched** floor — so it fixes the ESLint crash **and** the minimatch ×2 advisory at once, whereas #539's `10.2.5`
 would re-introduce the advisory. See §Coordination.
 
+**Regression guard (so the crash cannot silently return).** The flat `minimatch@11` fix is correct but could be
+undone by a future override/Dependabot change that reintroduces a `minimatch@3` while `brace-expansion@5` is
+global. To make that structurally impossible, this PR also lands a committed critical-lane guard
+`scripts/ci/check-eslint-minimatch-brace-expansion-compat.mjs` (`// ci-lane: critical`, auto-wired into the derived
+lint-arch matrix) with a 9-case discrimination smoke test
+(`src/test/smoke/check-eslint-minimatch-brace-expansion-compat.smoke.test.ts`, BEC-001..009). It reads the
+committed `package-lock.json`, finds every `minimatch@3.x`, resolves the `brace-expansion` each would load, and
+**fails CI** if any pairs with `brace-expansion@>=3` (the object-export crash combo) — failing closed if the
+lockfile is missing/unparseable or contains no minimatch. BEC-009 asserts the real committed lockfile passes.
+(Ported from PR #539, which is closed in favour of this PR; the version-agnostic guard protects both the
+`minimatch@11` approach here and any future patched-brace-expansion scoping.)
+
 ## Security model — why this is not a weakening
 
 - **Vulnerable code removed, not annotated.** 37 advisories cleared by pinning patched versions; the installed
