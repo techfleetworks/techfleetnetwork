@@ -1,18 +1,29 @@
 #!/usr/bin/env node
 // ci-lane: bespoke
 /**
- * CHECK-BDD-RUNNER (ADR 20261110 — re-audit RP-G / BDD-1·BDD-2) — the fail-closed gate that keeps the
- * executable Gherkin runner honest. The 106 `.feature` scenarios used to be documentation with no
- * runner; now a strict cucumber-js job executes the implemented subset. This guard proves the index
- * that tracks that subset cannot silently drift, that no scenario is silently dropped, and that auth
- * features never leak into the executed set.
+ * CHECK-BDD-RUNNER (ADR 20261110; auth rule inverted by ADR 20261206-auth-rebuild-test-cutover) — the
+ * fail-closed gate that keeps the executable Gherkin runner honest. The 106 `.feature` scenarios used
+ * to be documentation with no runner; now a strict cucumber-js job executes the implemented subset.
+ * This guard proves the index that tracks that subset cannot silently drift and that no scenario is
+ * silently dropped.
+ *
+ * Auth used to be EXCLUDED from the runner (the old rule 3 required every @auth feature to have status
+ * `excluded-auth` / 0 executable). The auth rebuild now OWNS and WIRES its features, and the old
+ * auth-contract test suite has been retired (ADR 20261206-auth-rebuild-test-cutover), so the auth BDD
+ * is now the executable coverage for auth. Rule 3 is therefore INVERTED: the auth BDD surface must stay
+ * LIVE — at least one auth feature must EXECUTE. This guarantees the surface RUNS; it is NOT a claim
+ * that any specific flow (login/reset/MFA) is covered — most flows are still @pending specs awaiting
+ * their rebuild. (Individual auth features may be @pending while the rebuild wires them; what must never
+ * happen is the WHOLE auth set silently reverting to zero executable scenarios — a false green where the
+ * auth Gherkin surface runs nothing at all.)
  *
  * It asserts, FAIL-CLOSED:
  *   1. The committed datastore `features/bdd-index.json` is byte-identical to a fresh derivation from
  *      the `.feature` files (feature files are the source of truth — a stale index fails the build).
  *   2. Every feature declares >=1 audience, all in the controlled vocabulary (audience enumeration).
- *   3. Every @auth feature has status `excluded-auth` and contributes ZERO executable scenarios — the
- *      auth refactor owns auth features; they must never run in this gate.
+ *   3. The auth BDD surface is LIVE — an auth feature (tagged @auth OR under src/features/auth-rebuild/)
+ *      must exist in the real repo, and at least one must execute. Guards against the auth surface
+ *      silently going dark; it does NOT assert per-flow coverage.
  *   4. The executable set is NON-EMPTY — an all-pending index would make the strict runner pass
  *      vacuously (zero scenarios), the exact false-green this gate exists to prevent.
  *   5. Every feature path appears in the human-readable `features/INDEX.md` (the shared view can't omit one).
@@ -87,21 +98,42 @@ if (features.length === 0) die("derived zero features. Failing closed.");
 // 2. Audience enumeration — every feature maps to >=1 in-vocab audience.
 for (const f of features) {
   if (!Array.isArray(f.audiences) || f.audiences.length === 0) {
-    violations.push(`${f.path}: no declared audience (add it to FEATURE_AUDIENCES in emit-bdd-index.mjs).`);
+    violations.push(
+      `${f.path}: no declared audience (add it to FEATURE_AUDIENCES in emit-bdd-index.mjs).`
+    );
     continue;
   }
   const bad = f.audiences.filter((a) => !AUDIENCE_VOCAB.includes(a));
   if (bad.length) violations.push(`${f.path}: audience(s) not in vocabulary: ${bad.join(", ")}.`);
 }
 
-// 3. Auth features never execute here.
-for (const f of features) {
-  const isAuth = f.featureTags?.includes("@auth");
-  if (isAuth && f.status !== "excluded-auth") {
-    violations.push(`${f.path}: @auth feature must have status "excluded-auth", got "${f.status}".`);
-  }
-  if (isAuth && f.scenarios.executable !== 0) {
-    violations.push(`${f.path}: @auth feature must contribute 0 executable scenarios, got ${f.scenarios.executable}.`);
+// 3. The auth BDD surface is LIVE (inverted by ADR 20261206-auth-rebuild-test-cutover): at least one
+// auth feature must EXECUTE. This is NOT a claim that every auth flow is covered — only that the auth
+// Gherkin surface runs at all, so it can never silently revert to zero executable auth scenarios (the
+// false green the test cutover would otherwise create). An "auth feature" is one tagged @auth OR living
+// in the auth-rebuild module — path-based too, so a new auth feature cannot dodge this rule by omitting
+// the @auth tag. Individual auth features may be @pending while the rebuild wires them; the SET must stay
+// live. In the real repo the auth module must exist at all (fixture runs, keyed by BDD_INDEX_ROOT, are
+// exempt from the must-exist check since they carry a minimal tree).
+const AUTH_MODULE_PREFIX = "src/features/auth-rebuild/";
+const isAuthFeature = (f) =>
+  f.featureTags?.includes("@auth") || f.path.startsWith(AUTH_MODULE_PREFIX);
+const authFeatures = features.filter(isAuthFeature);
+const isFixtureRun = Boolean(process.env.BDD_INDEX_ROOT);
+if (!isFixtureRun && authFeatures.length === 0) {
+  violations.push(
+    "no auth feature exists at all (none tagged @auth, none under src/features/auth-rebuild/) — the auth " +
+      "behavioural contract has vanished from the repo; the auth BDD surface cannot go dark unnoticed."
+  );
+}
+if (authFeatures.length > 0) {
+  const authExecutable = authFeatures.reduce((n, f) => n + (f.scenarios.executable || 0), 0);
+  if (authExecutable === 0) {
+    violations.push(
+      `${authFeatures.length} auth feature(s) exist but NONE execute — the auth BDD surface is dark ` +
+        `(zero executable auth scenarios). Wire at least one auth feature to step definitions. Note: this ` +
+        `rule guarantees the surface RUNS, not that any specific flow (login/reset/MFA) is covered.`
+    );
   }
 }
 
@@ -122,15 +154,29 @@ const mdLines = md.split(/\r?\n/);
 for (const f of features) {
   const row = mdLines.find((l) => l.includes(f.path));
   if (!row) {
-    violations.push(`${f.path}: not listed in features/INDEX.md (the shared view must not omit a feature).`);
+    violations.push(
+      `${f.path}: not listed in features/INDEX.md (the shared view must not omit a feature).`
+    );
     continue;
   }
   const count = `${f.scenarios.executable} / ${f.scenarios.total}`;
   if (!row.includes(f.status)) {
-    violations.push(`${f.path}: features/INDEX.md row does not show status "${f.status}" (stale human view).`);
+    violations.push(
+      `${f.path}: features/INDEX.md row does not show status "${f.status}" (stale human view).`
+    );
   }
   if (!row.includes(count)) {
-    violations.push(`${f.path}: features/INDEX.md row does not show count "${count}" (stale human view).`);
+    violations.push(
+      `${f.path}: features/INDEX.md row does not show count "${count}" (stale human view).`
+    );
+  }
+  // Audiences are also hand-written in the row; pin them to the datastore so the declared enumeration
+  // cannot drift in the human view either (the row's audience cell is the whole comma-joined list).
+  const audiences = (f.audiences ?? []).join(", ");
+  if (audiences && !row.includes(audiences)) {
+    violations.push(
+      `${f.path}: features/INDEX.md row does not show audiences "${audiences}" (stale human view).`
+    );
   }
 }
 
@@ -140,8 +186,10 @@ if (violations.length) {
   process.exit(1);
 }
 
+const authExecutableCount = authFeatures.reduce((n, f) => n + (f.scenarios.executable || 0), 0);
 console.log(
   `✓ check-bdd-runner: ${features.length} features reconciled — ` +
-    `${totalExecutable} executable scenario-definitions, ${derived.totals.pending} pending, auth excluded. ` +
-    `Datastore in sync with the feature files.`
+    `${totalExecutable} executable scenario-definitions, ${derived.totals.pending} pending. ` +
+    `Auth BDD surface live (${authExecutableCount} executable across ${authFeatures.length} auth feature(s); ` +
+    `per-flow coverage grows as each rebuild lands). Datastore in sync with the feature files.`
 );

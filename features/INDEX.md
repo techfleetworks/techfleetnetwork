@@ -12,7 +12,7 @@ the scenarios were documentation with no executable runner).
 ## How to run
 
 ```bash
-npm run test:bdd         # strict runner — the EXECUTABLE subset (not @pending, not @auth)
+npm run test:bdd         # strict runner — the EXECUTABLE subset (not @pending; auth now runs here)
 npm run test:bdd:all     # whole set incl. @pending — a worklist of undefined steps, not a gate
 ```
 
@@ -21,19 +21,24 @@ to real code cannot pass.
 
 ## Status vocabulary
 
-| Status | Meaning |
-|---|---|
-| `executable` | Every scenario is wired to step definitions and runs in the strict `test:bdd` gate. |
-| `partial` | Some scenarios run; the rest are scenario-level `@pending` (tracked below). |
-| `pending` | Committed spec; step definitions not yet wired. Excluded from the gate via `not @pending`, **never silently** — it is listed here and counted in the datastore. |
-| `excluded-auth` | An auth feature. The auth refactor owns it; excluded from this runner via `not @auth`. |
+| Status       | Meaning                                                                                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `executable` | Every scenario is wired to step definitions and runs in the strict `test:bdd` gate.                                                                             |
+| `partial`    | Some scenarios run; the rest are scenario-level `@pending` (tracked below).                                                                                     |
+| `pending`    | Committed spec; step definitions not yet wired. Excluded from the gate via `not @pending`, **never silently** — it is listed here and counted in the datastore. |
+
+`@auth` is a **category tag**, not a status: since ADR `20261206-auth-rebuild-test-cutover` the auth
+rebuild owns and wires its own features, so an `@auth` feature runs in this gate like any other (its
+status is `executable` / `partial` / `pending` by the same rules). The old `excluded-auth` status is
+retired. `check-bdd-runner` now asserts the **inverse**: whenever any `@auth` feature exists, at least
+one must execute — the auth behavioural contract must never silently revert to zero live coverage.
 
 ## Audiences (declared enumeration)
 
 Every feature maps to one or more audiences from this controlled vocabulary (enforced: a feature with
 no audience mapping fails `check-bdd-runner`):
 
-- **anonymous** — unauthenticated visitor (e.g. post-auth redirect validation).
+- **anonymous** — unauthenticated visitor (e.g. public class / course catalog pages).
 - **authenticated** — a signed-in Tech Fleet member (chat, hand-off, uploads).
 - **admin** — operator / admin actions (session revocation, admin tooling).
 - **api-consumer** — an external system POSTing to a webhook (Resend delivery events).
@@ -42,34 +47,52 @@ no audience mapping fails `check-bdd-runner`):
 
 ## Features
 
-| Status | Exec / Total | Domain | Feature | Audiences |
-|---|---|---|---|---|
-| executable | 5 / 5 | _shared | [html-to-text](../supabase/functions/_shared/html-to-text.feature) | authenticated, internal |
-| pending | 0 / 3 | _shared | [announcement-reach](../supabase/functions/_shared/email/announcement-reach.feature) | admin, internal |
-| partial | 3 / 4 | _shared | [prompt-injection](../supabase/functions/_shared/prompt-injection.feature) | authenticated, internal |
-| pending | 0 / 3 | _shared | [session-revocation](../supabase/functions/_shared/session-revocation.feature) | authenticated, admin |
-| pending | 0 / 9 | _shared | [figma-extract](../supabase/functions/_shared/figma-extract.feature) | authenticated, partner |
-| pending | 0 / 16 | discord-interactions | [fleety-2.1-discord](../supabase/functions/discord-interactions/fleety-2.1-discord.feature) | authenticated, partner |
-| pending | 0 / 12 | fleety-extract | [fleety-2.2-f-uploads](../supabase/functions/fleety-extract/fleety-2.2-f-uploads.feature) | authenticated |
-| pending | 0 / 5 | handoff-download | [handoff-download](../supabase/functions/handoff-download/handoff-download.feature) | authenticated |
-| pending | 0 / 14 | handoff-produce | [handoff-produce](../supabase/functions/handoff-produce/handoff-produce.feature) | authenticated |
-| pending | 0 / 12 | handoff-submit | [handoff-submit](../supabase/functions/handoff-submit/handoff-submit.feature) | authenticated |
-| pending | 0 / 10 | resend-webhook | [resend-webhook](../supabase/functions/resend-webhook/resend-webhook.feature) | api-consumer, internal |
-| pending | 0 / 13 | techfleet-chat | [fleety-modes](../supabase/functions/techfleet-chat/fleety-modes.feature) | authenticated |
-| excluded-auth | 0 / 3 | auth | [auth-redirect](../src/features/auth/auth-redirect.feature) | anonymous, authenticated |
-| excluded-auth | 0 / 3 | auth-rebuild | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature) | authenticated, admin |
-| pending | 0 / 16 | public-class-detail | [public-class-detail](../supabase/functions/public-class-detail/public-class-detail.feature) | anonymous, admin, authenticated |
-| pending | 0 / 8 | public-courses | [public-courses](../supabase/functions/public-courses/public-courses.feature) | anonymous, authenticated |
+| Status     | Exec / Total | Domain               | Feature                                                                                       | Audiences                       |
+| ---------- | ------------ | -------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
+| executable | 3 / 3        | auth-rebuild         | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature)         | authenticated, admin            |
+| pending    | 0 / 8        | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                   | anonymous, internal             |
+| pending    | 0 / 9        | auth-rebuild         | [enumeration-resistance](../src/features/auth-rebuild/flows/enumeration-resistance.feature)   | anonymous, internal             |
+| pending    | 0 / 9        | auth-rebuild         | [google-oauth](../src/features/auth-rebuild/flows/google-oauth.feature)                       | anonymous, authenticated, admin |
+| pending    | 0 / 10       | auth-rebuild         | [mfa-two-step](../src/features/auth-rebuild/flows/mfa-two-step.feature)                       | authenticated, admin            |
+| pending    | 0 / 8        | auth-rebuild         | [password-reset-complete](../src/features/auth-rebuild/flows/password-reset-complete.feature) | anonymous, authenticated, admin |
+| pending    | 0 / 8        | auth-rebuild         | [password-reset-request](../src/features/auth-rebuild/flows/password-reset-request.feature)   | anonymous                       |
+| pending    | 0 / 6        | auth-rebuild         | [recovery-link](../src/features/auth-rebuild/flows/recovery-link.feature)                     | anonymous                       |
+| pending    | 0 / 11       | auth-rebuild         | [session-lifecycle](../src/features/auth-rebuild/flows/session-lifecycle.feature)             | authenticated, admin            |
+| pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                 | anonymous, admin                |
+| pending    | 0 / 8        | auth-rebuild         | [sign-out](../src/features/auth-rebuild/flows/sign-out.feature)                               | authenticated, admin            |
+| pending    | 0 / 11       | auth-rebuild         | [sign-up](../src/features/auth-rebuild/flows/sign-up.feature)                                 | anonymous                       |
+| pending    | 0 / 3        | _shared              | [announcement-reach](../supabase/functions/_shared/email/announcement-reach.feature)          | admin, internal                 |
+| pending    | 0 / 9        | _shared              | [figma-extract](../supabase/functions/_shared/figma-extract.feature)                          | authenticated, partner          |
+| executable | 5 / 5        | _shared              | [html-to-text](../supabase/functions/_shared/html-to-text.feature)                            | authenticated, internal         |
+| partial    | 3 / 4        | _shared              | [prompt-injection](../supabase/functions/_shared/prompt-injection.feature)                    | authenticated, internal         |
+| pending    | 0 / 3        | _shared              | [session-revocation](../supabase/functions/_shared/session-revocation.feature)                | authenticated, admin            |
+| pending    | 0 / 16       | discord-interactions | [fleety-2.1-discord](../supabase/functions/discord-interactions/fleety-2.1-discord.feature)   | authenticated, partner          |
+| pending    | 0 / 12       | fleety-extract       | [fleety-2.2-f-uploads](../supabase/functions/fleety-extract/fleety-2.2-f-uploads.feature)     | authenticated                   |
+| pending    | 0 / 5        | handoff-download     | [handoff-download](../supabase/functions/handoff-download/handoff-download.feature)           | authenticated                   |
+| pending    | 0 / 14       | handoff-produce      | [handoff-produce](../supabase/functions/handoff-produce/handoff-produce.feature)              | authenticated                   |
+| pending    | 0 / 12       | handoff-submit       | [handoff-submit](../supabase/functions/handoff-submit/handoff-submit.feature)                 | authenticated                   |
+| pending    | 0 / 16       | public-class-detail  | [public-class-detail](../supabase/functions/public-class-detail/public-class-detail.feature)  | anonymous, admin, authenticated |
+| pending    | 0 / 8        | public-courses       | [public-courses](../supabase/functions/public-courses/public-courses.feature)                 | anonymous, authenticated        |
+| pending    | 0 / 10       | resend-webhook       | [resend-webhook](../supabase/functions/resend-webhook/resend-webhook.feature)                 | api-consumer, internal          |
+| pending    | 0 / 13       | techfleet-chat       | [fleety-modes](../supabase/functions/techfleet-chat/fleety-modes.feature)                     | authenticated                   |
 
-**Totals: 15 features, 133 scenario definitions — 8 executable, 125 pending/excluded.**
+**Totals: 26 features, 231 scenario definitions — 11 executable, 220 pending.**
+
+> The 11 `auth-rebuild/flows/*` features are committed `@pending` specs authored from the Auth
+> Refactor Decision Record (D-1..D-80) + the D-72 value registry
+> (ADR `20261206-auth-rebuild-test-cutover`). Each goes executable as its flow's rebuild lands
+> (D-5 build order). `check-bdd-runner` holds the auth contract live: the settings registry executes
+> now, so auth coverage can never silently drop to zero while these specs are wired in.
 
 > Scenario-definition counts: a `Scenario Outline` counts as one definition here but the strict
-> runner expands it per `Examples` row, so `prompt-injection` (3 executable definitions) runs as 10
-> executed cases. The datastore counts definitions; the runner's report counts expanded cases.
+> runner expands it per `Examples` row. `prompt-injection` (3 executable definitions) runs as 10
+> executed cases; `auth-settings-registry` (3 executable definitions — one of them a 4-example
+> outline) runs as 6 executed cases. The datastore counts definitions; the runner counts expanded cases.
 
 ## Pending backlog (tracked, not dropped)
 
-The 125 pending scenarios are real committed specs awaiting step definitions. They need the Deno /
+The 220 pending scenarios are real committed specs awaiting step definitions (98 of them the auth
+rebuild flow specs, which land executable per the D-5 build order). They need the Deno /
 Supabase / live-upstream surface the pure `_shared` modules do not, so they are implemented behind
 their own harness as the edge-function test surface grows. `npm run test:bdd:all` surfaces their
 undefined steps on demand. Scenario-level pending today:

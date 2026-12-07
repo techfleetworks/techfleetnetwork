@@ -1,7 +1,8 @@
-# @auth — OUT OF SCOPE for the general BDD runner: the auth rebuild owns auth features.
-# Excluded from the strict runner via `not @auth`, and @pending until the auth owner wires
-# step defs. Executable proof today lives in the unit + guard tests named below (ADR 20261206).
-@auth @pending
+# @auth — the auth rebuild owns auth features, and this one is now EXECUTABLE in the cucumber
+# gate (step defs: features/step_definitions/auth-settings-registry.steps.ts, which import the
+# production registry/schema/guard). The retired old-auth contract suite it replaces is gone
+# (ADR 20261206-auth-rebuild-test-cutover). Unit proof also lives in the tests named below.
+@auth
 Feature: Auth settings have one validated home (D-71 / D-72)
   Every auth setting lives once, in the settings registry, validated by one zod contract.
   A value that breaks the contract fails at load, so it can never reach a live flow, and no

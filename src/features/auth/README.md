@@ -55,7 +55,9 @@ rebuild plan in chat history (sections 1–18) for the full architecture.
    `invalid_credentials`, `account_locked`, `rate_limited`, `captcha_required`,
    or `mfa_invalid_code`.
 6. The Vichea branch (`client_session_write_failed`) fires zero counters.
-   Locked by `auth-failure-policy.contract.test.ts`.
+   Its old `auth-failure-policy.contract.test.ts` was retired in the test cutover
+   (ADR 20261206-auth-rebuild-test-cutover); the invariant is re-established as executable
+   coverage in `src/features/auth-rebuild/**` as the failure-policy flow is rebuilt.
 
 ## Shipped (Phase 1)
 
@@ -64,7 +66,8 @@ rebuild plan in chat history (sections 1–18) for the full architecture.
 - `domain/auth-storage-keys.ts` — single registry of storage keys.
 - `services/auth-failure-policy.ts` — single failure attribution boundary.
 - `services/auth-classifier.ts` — code-first classifier (Vichea-safe).
-- `testing/contract/*` — contract tests pin both invariants.
+- `testing/contract/*` — RETIRED in the test cutover (ADR 20261206-auth-rebuild-test-cutover);
+  the invariants are now specified as `@auth` BDD under `src/features/auth-rebuild/**`.
 
 ## Queued (Phase 2+)
 
