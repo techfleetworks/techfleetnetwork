@@ -53,13 +53,13 @@ describe("auth-settings schema (the single contract, D-71)", () => {
     expect(
       authSettingsSchema.safeParse({
         session: { ...valid.session, member: { idleMs: 0, absoluteMs: 30 * DAY } },
-      }).success,
+      }).success
     ).toBe(false);
     // A genuinely fractional millisecond (not 60.5 * 1000 = 60500, which is a whole ms).
     expect(
       authSettingsSchema.safeParse({
         session: { ...valid.session, warningLeadMs: 60_000.5 },
-      }).success,
+      }).success
     ).toBe(false);
   });
 
@@ -70,11 +70,67 @@ describe("auth-settings schema (the single contract, D-71)", () => {
     expect(authSettingsSchema.safeParse(bad).success).toBe(false);
   });
 
-  it("ASR-008: rejects unknown keys (strict contract)", () => {
+  it("ASR-008: rejects an unknown key at the session level (strict contract)", () => {
     expect(
       authSettingsSchema.safeParse({
         session: { ...valid.session, surprise: 1 },
-      }).success,
+      }).success
     ).toBe(false);
+  });
+
+  it("ASR-009: rejects an unknown key at the ROOT level (strict contract)", () => {
+    expect(authSettingsSchema.safeParse({ session: valid.session, surprise: 1 }).success).toBe(
+      false
+    );
+  });
+
+  it("ASR-010: rejects an unknown key INSIDE a member/admin bounds object (strict contract)", () => {
+    expect(
+      authSettingsSchema.safeParse({
+        session: {
+          ...valid.session,
+          member: { idleMs: 8 * HOUR, absoluteMs: 30 * DAY, surprise: 1 },
+        },
+      }).success
+    ).toBe(false);
+  });
+
+  it("ASR-011: rejects an ADMIN absolute bound that does not exceed its idle (the refine fires per-audience, not only for member)", () => {
+    const bad = {
+      session: {
+        ...valid.session,
+        admin: { idleMs: 30 * MINUTE, absoluteMs: 30 * MINUTE },
+      },
+    };
+    expect(authSettingsSchema.safeParse(bad).success).toBe(false);
+  });
+
+  // Boundary ACCEPT cases — these pin each threshold to EXACTLY where the contract claims it is.
+  // Without them a mutation from `>=`→`>` (floor) or `>`→`>=` (backstop) would pass the reject-only
+  // tests above while silently moving the boundary. The accept side makes the boundary discriminating.
+
+  it("ASR-012: ACCEPTS a warning lead exactly AT the WCAG floor (proves the floor is inclusive)", () => {
+    const atFloor = {
+      session: { ...valid.session, warningLeadMs: SESSION_WARNING_LEAD_FLOOR_MS },
+    };
+    expect(authSettingsSchema.safeParse(atFloor).success).toBe(true);
+  });
+
+  it("ASR-013: ACCEPTS an absolute bound exactly one ms beyond idle (proves the backstop refine is strict `>`, not `>=`)", () => {
+    const justBeyond = {
+      session: {
+        ...valid.session,
+        member: { idleMs: 8 * HOUR, absoluteMs: 8 * HOUR + 1 },
+      },
+    };
+    expect(authSettingsSchema.safeParse(justBeyond).success).toBe(true);
+  });
+
+  it("ASR-014: ACCEPTS a warning lead exactly one ms below the shortest idle (proves that refine is strict `<`, not `<=`)", () => {
+    // shortest idle is admin idle (30 min); warningLead = that - 1 ms must still parse.
+    const justUnder = {
+      session: { ...valid.session, warningLeadMs: 30 * MINUTE - 1 },
+    };
+    expect(authSettingsSchema.safeParse(justUnder).success).toBe(true);
   });
 });

@@ -16,8 +16,10 @@
  *
  * The datastore records, per feature: path, domain (derived from the path), title, scenario counts
  * (total / executable / pending), execution status, feature-level tags, and the declared audiences.
- * STATUS is derived from tags only (never hand-set): @auth → excluded-auth; feature-level @pending →
- * pending; a mix of pending/non-pending scenarios → partial; otherwise → executable.
+ * STATUS is derived from tags only (never hand-set): feature-level @pending → pending; a mix of
+ * pending/non-pending scenarios → partial; otherwise → executable. (@auth is a category tag only —
+ * since ADR 20261206-auth-rebuild-test-cutover the auth rebuild wires its own features, so they run
+ * like any other; there is no longer an "excluded-auth" status.)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -54,34 +56,62 @@ export const FEATURE_AUDIENCES = {
   "supabase/functions/_shared/prompt-injection.feature": ["authenticated", "internal"],
   "supabase/functions/_shared/session-revocation.feature": ["authenticated", "admin"],
   "supabase/functions/_shared/figma-extract.feature": ["authenticated", "partner"],
-  "supabase/functions/discord-interactions/fleety-2.1-discord.feature": ["authenticated", "partner"],
+  "supabase/functions/discord-interactions/fleety-2.1-discord.feature": [
+    "authenticated",
+    "partner",
+  ],
   "supabase/functions/fleety-extract/fleety-2.2-f-uploads.feature": ["authenticated"],
   "supabase/functions/handoff-download/handoff-download.feature": ["authenticated"],
   "supabase/functions/handoff-produce/handoff-produce.feature": ["authenticated"],
   "supabase/functions/handoff-submit/handoff-submit.feature": ["authenticated"],
   "supabase/functions/resend-webhook/resend-webhook.feature": ["api-consumer", "internal"],
   "supabase/functions/techfleet-chat/fleety-modes.feature": ["authenticated"],
-  "src/features/auth/auth-redirect.feature": ["anonymous", "authenticated"],
   "src/features/auth-rebuild/auth-settings-registry.feature": ["authenticated", "admin"],
-  "supabase/functions/public-class-detail/public-class-detail.feature": ["anonymous", "admin", "authenticated"],
+  // Auth rebuild flow specs — committed @pending BDD (ADR 20261206-auth-rebuild-test-cutover),
+  // executable as each flow's rebuild lands (D-5 build order). Authored from the Auth Refactor
+  // Decision Record (D-1..D-80) + the D-72 value registry.
+  "src/features/auth-rebuild/flows/session-lifecycle.feature": ["authenticated", "admin"],
+  "src/features/auth-rebuild/flows/sign-in.feature": ["anonymous", "admin"],
+  "src/features/auth-rebuild/flows/sign-up.feature": ["anonymous"],
+  "src/features/auth-rebuild/flows/confirm-signup.feature": ["anonymous", "internal"],
+  "src/features/auth-rebuild/flows/password-reset-request.feature": ["anonymous"],
+  "src/features/auth-rebuild/flows/password-reset-complete.feature": [
+    "anonymous",
+    "authenticated",
+    "admin",
+  ],
+  "src/features/auth-rebuild/flows/recovery-link.feature": ["anonymous"],
+  "src/features/auth-rebuild/flows/sign-out.feature": ["authenticated", "admin"],
+  "src/features/auth-rebuild/flows/mfa-two-step.feature": ["authenticated", "admin"],
+  "src/features/auth-rebuild/flows/google-oauth.feature": ["anonymous", "authenticated", "admin"],
+  "src/features/auth-rebuild/flows/enumeration-resistance.feature": ["anonymous", "internal"],
+  "supabase/functions/public-class-detail/public-class-detail.feature": [
+    "anonymous",
+    "admin",
+    "authenticated",
+  ],
   "supabase/functions/public-courses/public-courses.feature": ["anonymous", "authenticated"],
 };
 
-/** Recursively collect `*.feature` files under `dir` (missing dir → []). */
+/** Recursively collect `*.feature` files under `dir` (a genuinely MISSING dir → []; any other error
+ * — e.g. a permissions failure — fails CLOSED via die(), so a feature directory can never silently
+ * vanish from the index and escape the drift check, which derives both sides from this same walk). */
 function collectFeatures(dir, out = []) {
   let entries;
   try {
     entries = readdirSync(dir);
-  } catch {
-    return out;
+  } catch (e) {
+    if (e.code === "ENOENT") return out; // an optional root that does not exist is fine
+    die(`cannot read feature directory ${dir}: ${e.message}. Failing closed.`);
   }
   for (const name of entries) {
     const full = join(dir, name);
     let s;
     try {
       s = statSync(full);
-    } catch {
-      continue;
+    } catch (e) {
+      if (e.code === "ENOENT") continue; // a racing deletion is fine; any other error fails closed
+      die(`cannot stat ${full}: ${e.message}. Failing closed.`);
     }
     if (s.isDirectory()) {
       if (name === "node_modules") continue;
@@ -133,14 +163,10 @@ function parseFeature(absPath) {
     pendingBlock = [];
   }
 
-  const isAuth = featureTags.has("@auth");
   const isFeaturePending = featureTags.has("@pending");
   let status;
   let executable;
-  if (isAuth) {
-    status = "excluded-auth";
-    executable = 0;
-  } else if (isFeaturePending) {
+  if (isFeaturePending) {
     status = "pending";
     executable = 0;
   } else if (pendingScenarios > 0 && pendingScenarios < total) {
@@ -156,7 +182,7 @@ function parseFeature(absPath) {
 
   const domain = relPath.startsWith("supabase/functions/")
     ? relPath.split("/")[2]
-    : relPath.split("/")[2] ?? "unknown";
+    : (relPath.split("/")[2] ?? "unknown");
 
   return {
     path: relPath,
@@ -176,9 +202,7 @@ export function buildIndex() {
   if (files.length === 0)
     die(`found zero .feature files under ${FEATURE_ROOTS.join(", ")} (zero-scan). Failing closed.`);
 
-  const features = files
-    .map(parseFeature)
-    .sort((a, b) => a.path.localeCompare(b.path));
+  const features = files.map(parseFeature).sort((a, b) => a.path.localeCompare(b.path));
 
   const totals = features.reduce(
     (acc, f) => {
@@ -214,6 +238,9 @@ function main() {
 }
 
 // Run only as a script (not when imported by check-bdd-runner / the smoke test).
-if (import.meta.url === `file://${process.argv[1]}` || fileURLToPath(import.meta.url) === process.argv[1]) {
+if (
+  import.meta.url === `file://${process.argv[1]}` ||
+  fileURLToPath(import.meta.url) === process.argv[1]
+) {
   main();
 }

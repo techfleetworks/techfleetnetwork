@@ -2,8 +2,10 @@ import { describe, it, expect } from "vitest";
 import { toSafeRedirectPath, fingerprintUserId, stripTagsFixpoint } from "@/lib/security";
 
 // Security regression for the open-redirect + XSS closed in the auth register
-// flow (CodeQL js/client-side-unvalidated-url-redirection, js/xss). Mirrors the
-// @security scenarios in src/features/auth/auth-redirect.feature.
+// flow (CodeQL js/client-side-unvalidated-url-redirection, js/xss). The old
+// src/features/auth/auth-redirect.feature was retired in the test cutover
+// (ADR 20261206-auth-rebuild-test-cutover); the redirect-refusal behaviour is now
+// specified in src/features/auth-rebuild/flows/sign-in.feature (reason "redirect_refused").
 describe("toSafeRedirectPath", () => {
   it("keeps a safe same-origin relative path", () => {
     expect(toSafeRedirectPath("/dashboard")).toBe("/dashboard");

@@ -406,8 +406,9 @@ jobs:
   # this job EXECUTES the implemented subset in strict cucumber-js (an undefined /
   # pending step is a hard failure — a scenario not wired to code cannot pass) and
   # reconciles the committed BDD datastore against the feature files so no scenario
-  # is silently dropped and auth features never run here. Unconditional (like
-  # security-owasp) so the behavioural contract is checked on everything that ships.
+  # is silently dropped. Auth features now RUN here (ADR 20261206-auth-rebuild-test-cutover):
+  # the guard enforces the auth contract stays live (>=1 @auth feature executes).
+  # Unconditional (like security-owasp) so the behavioural contract is checked on everything.
   # check-bdd-runner.mjs is a ci-lane:bespoke guard, wired by its own step below.
   # See docs/adr/20261110-gherkin-executable-runner.md.
   # ---------------------------------------------------------------------------
@@ -430,7 +431,7 @@ jobs:
           name: node-modules-${{ github.sha }}
           path: /tmp
       - run: tar --use-compress-program="zstd -d" -xf /tmp/node_modules.tar.zst
-      - name: BDD index integrity (datastore in sync, auth excluded, non-vacuous)
+      - name: BDD index integrity (datastore in sync, auth contract live, non-vacuous)
         run: node scripts/ci/check-bdd-runner.mjs
       - name: Run executable Gherkin scenarios (strict)
         run: npm run test:bdd
