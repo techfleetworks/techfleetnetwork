@@ -931,6 +931,19 @@ jobs:
       # between runs (see the cache step). Steady-state = zero network fetches,
       # so an esm.sh / deno.land CDN blip can't fail the job.
       DENO_DIR: ${{ github.workspace }}/.deno-cache
+      # Isolate edge-function type-checking from the FRONTEND root package.json.
+      # `deno check` otherwise auto-discovers the root package.json (which has no
+      # `workspaces` field, so Deno treats the whole repo as one npm project) and
+      # resolves its ENTIRE dependency tree + `overrides` — even though edge functions
+      # import none of it (eslint, emotion, tar, …). That made a freshly security-pinned
+      # frontend dep (`tar@^8.1.4`, PR #540) red deno-check for ~24h via Deno's
+      # minimum-dependency-age policy, with zero relation to the code under test.
+      # Skipping package.json discovery makes the type-check resolve ONLY what each
+      # function actually imports — exactly what `supabase functions deploy` already does
+      # at deploy time. Min-dep-age STILL applies to the functions' real npm deps, so no
+      # supply-chain control is weakened. Guarded by
+      # src/test/regression/deno-functions-isolated.test.ts (a planted-removal reds it).
+      DENO_NO_PACKAGE_JSON: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

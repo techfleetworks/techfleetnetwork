@@ -67,6 +67,21 @@ export const FEATURE_AUDIENCES = {
   "supabase/functions/resend-webhook/resend-webhook.feature": ["api-consumer", "internal"],
   "supabase/functions/techfleet-chat/fleety-modes.feature": ["authenticated"],
   "src/features/auth-rebuild/auth-settings-registry.feature": ["authenticated", "admin"],
+  // Reason-code list (Feature 1.9) — admin reads the one-list counts/labels; the shared messages
+  // render on the auth screens anonymous + authenticated users hit on a failure.
+  "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature": [
+    "anonymous",
+    "authenticated",
+    "admin",
+  ],
+  // Auth activity log foundation (Feature 1.14) — the typed, closed, no-raw-PII event contract and the
+  // server-owned correlation id. Anonymous/authenticated users emit events across flows; admins read
+  // the activity log. Per-flow emission scenarios are committed @pending until each flow is rebuilt.
+  "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature": [
+    "anonymous",
+    "authenticated",
+    "admin",
+  ],
   // Auth rebuild flow specs — committed @pending BDD (ADR 20261206-auth-rebuild-test-cutover),
   // executable as each flow's rebuild lands (D-5 build order). Authored from the Auth Refactor
   // Decision Record (D-1..D-80) + the D-72 value registry.

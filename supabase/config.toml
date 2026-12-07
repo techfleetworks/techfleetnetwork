@@ -161,6 +161,14 @@ project_id = "pzvqxdgoztbfikfuifix"
     # payload cap; writes via record_event(sink='ops_events', severity='info')
     # so rows never reach Triage. See docs/runbooks/auth-rebuild-soak.md.
     verify_jwt = false
+  [functions.record-auth-activity]
+    # Feature 1.14: the service-role write seam for auth_activity_log. Auth
+    # events (e.g. a sign-in `start`/`failure`) fire before a session exists, so
+    # JWT cannot be required. Hardened in-code by a flow/outcome allowlist +
+    # bounded field lengths + 2KB payload cap; writes via
+    # record_event(sink='auth_activity_log') which hashes the email server-side
+    # and strips the raw address. The request id is the server-trusted x-trace-id.
+    verify_jwt = false
   [functions.process-freescout-events]
     # Cron-poked worker that drains the Freescout webhook queue. Validates the
     # service-role bearer in code (same pattern as process-email-queue).
