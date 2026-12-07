@@ -74,6 +74,14 @@ export const FEATURE_AUDIENCES = {
     "authenticated",
     "admin",
   ],
+  // Auth activity log foundation (Feature 1.14) — the typed, closed, no-raw-PII event contract and the
+  // server-owned correlation id. Anonymous/authenticated users emit events across flows; admins read
+  // the activity log. Per-flow emission scenarios are committed @pending until each flow is rebuilt.
+  "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature": [
+    "anonymous",
+    "authenticated",
+    "admin",
+  ],
   // Auth rebuild flow specs — committed @pending BDD (ADR 20261206-auth-rebuild-test-cutover),
   // executable as each flow's rebuild lands (D-5 build order). Authored from the Auth Refactor
   // Decision Record (D-1..D-80) + the D-72 value registry.

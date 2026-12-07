@@ -8,13 +8,13 @@
     "internal"
   ],
   "totals": {
-    "features": 27,
-    "scenarios": 236,
-    "executable": 15,
-    "pending": 221,
+    "features": 28,
+    "scenarios": 243,
+    "executable": 19,
+    "pending": 224,
     "byStatus": {
       "executable": 2,
-      "partial": 2,
+      "partial": 3,
       "pending": 23
     }
   },
@@ -33,6 +33,25 @@
         "@auth"
       ],
       "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "domain": "auth-rebuild",
+      "title": "Auth activity log — the foundation event contract (Feature 1.14 / D-65 / D-7)",
+      "scenarios": {
+        "total": 7,
+        "executable": 4,
+        "pending": 3
+      },
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
         "authenticated",
         "admin"
       ]
