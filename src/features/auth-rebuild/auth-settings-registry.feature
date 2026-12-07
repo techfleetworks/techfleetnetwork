@@ -1,0 +1,37 @@
+# @auth — OUT OF SCOPE for the general BDD runner: the auth rebuild owns auth features.
+# Excluded from the strict runner via `not @auth`, and @pending until the auth owner wires
+# step defs. Executable proof today lives in the unit + guard tests named below (ADR 20261206).
+@auth @pending
+Feature: Auth settings have one validated home (D-71 / D-72)
+  Every auth setting lives once, in the settings registry, validated by one zod contract.
+  A value that breaks the contract fails at load, so it can never reach a live flow, and no
+  other file in the auth rebuild may hardcode a duration. Executable proof:
+  src/features/auth-rebuild/domain/settings/__tests__/auth-settings.registry.test.ts and
+  src/test/smoke/check-auth-rebuild-settings-single-source.smoke.test.ts.
+
+  @reliability @severity:high
+  Scenario: The registry exposes the decided session values
+    Given the auth settings registry
+    When a consumer reads the session timeouts
+    Then member idle is 8 hours and admin idle is 30 minutes
+    And the warning lead is 60 seconds and the member absolute bound is 30 days
+
+  @reliability @severity:critical
+  Scenario Outline: A setting that breaks the contract fails at load, never at runtime
+    Given a proposed auth settings value that is "<violation>"
+    When the registry is loaded
+    Then loading fails immediately and no live flow ever sees the bad value
+
+    Examples:
+      | violation                                  |
+      | a warning lead below the WCAG timing floor |
+      | an absolute bound not beyond the idle one  |
+      | a zero or fractional duration              |
+      | an unknown extra setting key               |
+
+  @security @severity:high
+  Scenario: No file outside the registry may hardcode an auth duration
+    Given the auth rebuild module
+    When the single-source gate scans it
+    Then a hardcoded duration or a redeclared AUTH_SETTINGS fails the build
+    And every consumer imports the value from the registry instead

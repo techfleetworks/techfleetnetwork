@@ -27,6 +27,11 @@ name: Main failure alert
 
 on:
   workflow_run:
+    # "Security" is watched too: a FULL-mode dependency-advisory or secret-scan failure on main (push or
+    # the weekly schedule) must reach a human instead of silently accumulating. This closes ADR-0068's
+    # "someone must watch the red push/weekly build" limit — the watch is now automatic. (Keep this list
+    # free of inline comments between entries: check-alert-coverage.mjs stops parsing at the first
+    # non-list line.)
     workflows:
       - "CI"
       - "Deploy edge functions"
@@ -34,6 +39,7 @@ on:
       - "Apply migrations to prod"
       - "Config preflight"
       - "Verify deploy"
+      - "Security"
     types: [completed]
     branches: [main]
 

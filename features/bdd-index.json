@@ -8,18 +8,37 @@
     "internal"
   ],
   "totals": {
-    "features": 15,
-    "scenarios": 133,
+    "features": 16,
+    "scenarios": 136,
     "executable": 8,
-    "pending": 125,
+    "pending": 128,
     "byStatus": {
-      "excluded-auth": 1,
+      "excluded-auth": 2,
       "pending": 12,
       "executable": 1,
       "partial": 1
     }
   },
   "features": [
+    {
+      "path": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "domain": "auth-rebuild",
+      "title": "Auth settings have one validated home (D-71 / D-72)",
+      "scenarios": {
+        "total": 3,
+        "executable": 0,
+        "pending": 3
+      },
+      "status": "excluded-auth",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
     {
       "path": "src/features/auth/auth-redirect.feature",
       "domain": "auth",
