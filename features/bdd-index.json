@@ -8,14 +8,14 @@
     "internal"
   ],
   "totals": {
-    "features": 26,
-    "scenarios": 231,
-    "executable": 11,
-    "pending": 220,
+    "features": 27,
+    "scenarios": 236,
+    "executable": 15,
+    "pending": 221,
     "byStatus": {
       "executable": 2,
-      "pending": 23,
-      "partial": 1
+      "partial": 2,
+      "pending": 23
     }
   },
   "features": [
@@ -33,6 +33,25 @@
         "@auth"
       ],
       "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "domain": "auth-rebuild",
+      "title": "One closed, cause-tagged auth reason-code list (Feature 1.9 / D-6 / D-70)",
+      "scenarios": {
+        "total": 5,
+        "executable": 4,
+        "pending": 1
+      },
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
         "authenticated",
         "admin"
       ]

@@ -1,0 +1,11 @@
+# Code owners — review is auto-requested from the owners below when a PR touches a matching path.
+#
+# Enforcement note: this file sets ownership and auto-requests review. To make owner review a
+# MERGE BLOCK, enable "Require review from Code Owners" in the branch-protection rule for `main`
+# (a repo-settings action for the owner; it cannot be set from a file in the repo).
+
+# ─────────────────────────── Auth reason-code list (Feature 1.9) ───────────────────────────
+# TR-6 / TAC-5 / Task 5: adding a reason code or CHANGING ITS CAUSE TAG requires owner review,
+# because a wrong tag (calling a system failure a person failure) would hide it from the KPIs.
+# The schema owns the closed list + the cause taxonomy; the registry owns each code's cause tag.
+/src/features/auth-rebuild/domain/reason-codes/   @mdenner1234
