@@ -13,10 +13,10 @@
 --   • the audit_log sink is NO LONGER a silent NOP (TR-6) — record_event('audit_log', …)
 --     routes to the real append-only writer public.write_audit_log and a row lands. (That fix ships
 --     in migration 20261207120100_record_event_audit_log_no_silent_drop; this suite runs against the
---     fully-migrated DB, so tests 20-21 assert the post-fix state.)
+--     fully-migrated DB, so tests 21-22 assert the post-fix state.)
 
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 
 -- ── 1-2. The store exists with RLS on (deny-by-default).
 SELECT has_table('public', 'auth_activity_log', 'auth_activity_log table exists');
@@ -79,7 +79,7 @@ SELECT ok(
     = '{"flow":"sign_in","step":"password","to_state":"checking","outcome":"failure","reason_code":"invalid_credentials","cause":"person","upstream_code":"invalid_grant"}'::jsonb,
   'stored payload has NO raw email and NO request_id (both stripped — no raw PII persisted)');
 
--- ── 15. Outcome clamp: a bad outcome can never raise a CHECK into the caller.
+-- ── 15-16. Outcome clamp: a bad outcome can never raise a CHECK into the caller.
 SET LOCAL role service_role;
 SELECT lives_ok(
   $$ SELECT public.record_event(
@@ -92,13 +92,13 @@ SELECT is(
   (SELECT outcome FROM public.auth_activity_log WHERE request_id = 'trace-clamp'),
   'failure', 'an unknown outcome is clamped to failure');
 
--- ── 16. The cause CHECK rejects an off-list cause tag (23514 = check_violation).
+-- ── 17. The cause CHECK rejects an off-list cause tag (23514 = check_violation).
 SELECT throws_ok(
   $$ INSERT INTO public.auth_activity_log (flow, event, cause) VALUES ('sign_in','x','aliens') $$,
   '23514', NULL,
   'an off-list cause tag is rejected by the CHECK constraint');
 
--- ── 17-18. 90-day retention actually prunes: an expired row goes, a fresh row stays.
+-- ── 18-19. 90-day retention actually prunes: an expired row goes, a fresh row stays.
 INSERT INTO public.auth_activity_log (flow, event, request_id, expires_at)
   VALUES ('sign_in', 'old',   'trace-expired', now() - interval '1 day');
 INSERT INTO public.auth_activity_log (flow, event, request_id, expires_at)
@@ -111,12 +111,12 @@ SELECT ok(
   AND   EXISTS (SELECT 1 FROM public.auth_activity_log WHERE request_id = 'trace-fresh'),
   'prune deletes the expired row and keeps the fresh row');
 
--- ── 19. Least privilege: anon cannot execute the prune function.
+-- ── 20. Least privilege: anon cannot execute the prune function.
 SELECT ok(
   NOT has_function_privilege('anon', 'public.prune_auth_activity_log()', 'execute'),
   'anon cannot execute prune_auth_activity_log');
 
--- ── 20-21. The audit_log sink is NO LONGER a silent NOP (TR-6): record_event routes
+-- ── 21-22. The audit_log sink is NO LONGER a silent NOP (TR-6): record_event routes
 -- to the real append-only writer public.write_audit_log and a row actually lands.
 SET LOCAL role service_role;
 SELECT lives_ok(
