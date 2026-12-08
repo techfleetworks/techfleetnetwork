@@ -67,6 +67,10 @@ export const FEATURE_AUDIENCES = {
   "supabase/functions/resend-webhook/resend-webhook.feature": ["api-consumer", "internal"],
   "supabase/functions/techfleet-chat/fleety-modes.feature": ["authenticated"],
   "src/features/auth-rebuild/auth-settings-registry.feature": ["authenticated", "admin"],
+  // Service skeleton (PR 04) — the flow machine, session fail-safe, and cutover-flag spine every later
+  // flow plugs into. Anonymous users drive the sign-in flow machine; authenticated users' sessions run
+  // the fail-safe revocation contract; admins' sessions do too. Executable (not @pending).
+  "src/features/auth-rebuild/service-skeleton.feature": ["anonymous", "authenticated", "admin"],
   // Reason-code list (Feature 1.9) — admin reads the one-list counts/labels; the shared messages
   // render on the auth screens anonymous + authenticated users hit on a failure.
   "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature": [
