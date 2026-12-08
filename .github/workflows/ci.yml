@@ -433,6 +433,12 @@ jobs:
       - run: tar --use-compress-program="zstd -d" -xf /tmp/node_modules.tar.zst
       - name: BDD index integrity (datastore in sync, auth contract live, non-vacuous)
         run: node scripts/ci/check-bdd-runner.mjs
+      # Requirement traceability (ADR 20261207-auth-requirement-traceability) — every owner-decided auth
+      # scenario (AUTH-BDD-####) is traced to executable coverage or a valid deferral authority; a rebuilt
+      # flow cannot leave its owed scenarios deferred, and a ticket cannot read "done" while it owes
+      # flow/program work. ci-lane: bespoke, wired by this step.
+      - name: Auth requirement traceability (no silently-dropped or orphaned requirement)
+        run: node scripts/ci/check-auth-requirement-traceability.mjs
       - name: Run executable Gherkin scenarios (strict)
         run: npm run test:bdd
 

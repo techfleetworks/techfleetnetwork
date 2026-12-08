@@ -149,6 +149,7 @@ function parseFeature(absPath) {
   const featureTags = new Set();
   let total = 0;
   let pendingScenarios = 0;
+  const scenarioRecords = []; // { id, scenarioPending } per AUTH-BDD-#### id found in a scenario title
   let pendingBlock = []; // tags accumulated on contiguous tag lines, consumed by the next keyword
 
   for (const rawLine of lines) {
@@ -170,7 +171,10 @@ function parseFeature(absPath) {
     }
     if (line.startsWith("Scenario:") || line.startsWith("Scenario Outline:")) {
       total += 1;
-      if (pendingBlock.includes("@pending")) pendingScenarios += 1;
+      const scenarioPending = pendingBlock.includes("@pending");
+      if (scenarioPending) pendingScenarios += 1;
+      const scTitle = line.replace(/^Scenario( Outline)?:/, "").trim();
+      for (const id of extractScenarioIds(scTitle)) scenarioRecords.push({ id, scenarioPending });
       pendingBlock = [];
       continue;
     }
@@ -207,7 +211,52 @@ function parseFeature(absPath) {
     status,
     featureTags: [...featureTags].sort(),
     audiences: FEATURE_AUDIENCES[relPath] ?? null,
+    // A scenario is executable only if NEITHER its own tag block NOR its Feature line is @pending — so a
+    // scenario inside an @pending feature is correctly reported pending (closes the feature-level-pending
+    // hole). Not serialized into bdd-index.json (buildIndex strips it); used only by collectScenarioIds.
+    scenarioIds: scenarioRecords.map((r) => ({
+      id: r.id,
+      pending: r.scenarioPending || isFeaturePending,
+    })),
   };
+}
+
+// Extract every AUTH-BDD-#### id from a scenario title. The repo's convention embeds ids in the title,
+// either as a prefix ("AUTH-BDD-0928 — ...") or in parentheses, and a scenario may cover several ids
+// written slash-joined ("... (AUTH-BDD-0034 / 0042)"). We capture the base id and expand any bare
+// "/ ####" continuations to full ids. (A "AUTH-BDD-D-78"-style decision id is intentionally not matched;
+// the requirement manifest keys only on numeric AUTH-BDD-#### ids.)
+function extractScenarioIds(title) {
+  const ids = [];
+  const re = /AUTH-BDD-(\d+)((?:\s*\/\s*\d+)*)/g;
+  let m;
+  while ((m = re.exec(title))) {
+    ids.push(`AUTH-BDD-${m[1]}`);
+    if (m[2]) for (const n of m[2].match(/\d+/g) || []) ids.push(`AUTH-BDD-${n}`);
+  }
+  return ids;
+}
+
+// Scenario-level AUTH-BDD-#### traceability, for check-auth-requirement-traceability.mjs. Reuses the ONE
+// feature parser (parseFeature) rather than walking the tree a second time, so the id/pending logic can
+// never diverge from the index's own. Returns one record per id a scenario title declares:
+// { id, feature, pending } — pending true if the scenario OR its feature is @pending. Fails closed on
+// zero features (same zero-scan trap as buildIndex); honors BDD_INDEX_ROOT for the gate's smoke fixtures.
+export function collectScenarioIds() {
+  const roots = FEATURE_ROOTS.map((r) => join(ROOT, r));
+  const files = [];
+  for (const r of roots) collectFeatures(r, files);
+  if (files.length === 0)
+    die(`found zero .feature files under ${FEATURE_ROOTS.join(", ")} (zero-scan). Failing closed.`);
+
+  const out = [];
+  for (const abs of files) {
+    const parsed = parseFeature(abs);
+    for (const s of parsed.scenarioIds) {
+      out.push({ id: s.id, feature: parsed.path, pending: s.pending });
+    }
+  }
+  return out;
 }
 
 export function buildIndex() {
@@ -217,7 +266,15 @@ export function buildIndex() {
   if (files.length === 0)
     die(`found zero .feature files under ${FEATURE_ROOTS.join(", ")} (zero-scan). Failing closed.`);
 
-  const features = files.map(parseFeature).sort((a, b) => a.path.localeCompare(b.path));
+  const features = files
+    .map((f) => {
+      // Strip the scenario-level traceability field so the serialized datastore shape (and
+      // check-bdd-runner's byte-equality reconciliation) is unchanged; it is used only by collectScenarioIds.
+      const { scenarioIds, ...rest } = parseFeature(f);
+      void scenarioIds;
+      return rest;
+    })
+    .sort((a, b) => a.path.localeCompare(b.path));
 
   const totals = features.reduce(
     (acc, f) => {
