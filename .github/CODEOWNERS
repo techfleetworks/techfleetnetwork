@@ -9,3 +9,10 @@
 # because a wrong tag (calling a system failure a person failure) would hide it from the KPIs.
 # The schema owns the closed list + the cause taxonomy; the registry owns each code's cause tag.
 /src/features/auth-rebuild/domain/reason-codes/   @mdenner1234
+
+# ─────────────── Auth requirement traceability ledger (ADR 20261207-auth-requirement-traceability) ───────────────
+# The manifest self-asserts each ticket's status and its owned-scenario count. The gate catches an
+# ACCIDENTAL drop (count mismatch), but a DELIBERATE removal + matching count decrement in one commit is
+# a scope change — it needs owner review. This makes that human control explicit.
+/features/auth-rebuild/requirement-map.json         @mdenner1234
+/scripts/ci/check-auth-requirement-traceability.mjs @mdenner1234

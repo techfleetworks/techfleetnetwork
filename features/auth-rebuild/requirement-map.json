@@ -1,0 +1,408 @@
+{
+  "$comment": [
+    "AUTHORITATIVE requirement -> scenario traceability for the auth rebuild (ADR 20261207-auth-requirement-traceability).",
+    "This in-repo manifest is the ENFORCED source of truth for 'which owner-decided auth scenario is executable now",
+    "vs deferred, and what un-defers it'. It replaces drifting Notion/ticket prose for the purpose of the CI gate.",
+    "Each enumerated scenario (AUTH-BDD-####) comes from the owner's backlog tickets (1.9, 1.14) on the Auth Refactor",
+    "Use Cases/BDD page. check-auth-requirement-traceability.mjs enforces: (A) a flow cannot be rebuilt while a",
+    "scenario deferred to it stays deferred; (B) every scenario is listed with a VALID authority, and an 'executable'",
+    "entry resolves to a real non-@pending scenario; (C) a ticket may read 'done' only when every scenario it owns is",
+    "executable or owner-deferred by a decision (never flow/program-deferred); plus per-ticket completeness counts so a",
+    "required scenario can never silently vanish from the ledger.",
+    "WHEN A FLOW IS REBUILT (its flow feature gains executable scenarios): the flow PR MUST, in the same change, author",
+    "each scenario deferred to that flow as an executable BDD scenario whose title declares its AUTH-BDD-#### id (the",
+    "repo's existing convention) and flip its entry here from 'deferred' to 'executable'. The gate fails the flow PR otherwise."
+  ],
+  "decisionsUsed": {
+    "D-15": "Alerting/paging is out of the MVP (recording is in scope; the alert sub-part is deferred).",
+    "D-66": "No alerting in the MVP; verbose logging + manual admin review now, alerting is a later refactor.",
+    "D-70": "KPI registry deferred to the observability refactor; Feature 1.9 is the reason-code list only."
+  },
+  "flows": {
+    "sign-up": "src/features/auth-rebuild/flows/sign-up.feature",
+    "google-oauth": "src/features/auth-rebuild/flows/google-oauth.feature",
+    "sign-in": "src/features/auth-rebuild/flows/sign-in.feature",
+    "password-reset": "src/features/auth-rebuild/flows/password-reset-complete.feature",
+    "session-lifecycle": "src/features/auth-rebuild/flows/session-lifecycle.feature",
+    "sign-out": "src/features/auth-rebuild/flows/sign-out.feature",
+    "mfa-two-step": "src/features/auth-rebuild/flows/mfa-two-step.feature"
+  },
+  "programs": {
+    "auth-security-events": "1.14 Task 6 / TR-9 / TAC-9 — tamper-evident audit_log security slice. KNOWN OPEN DEFECT: record_event's audit_log branch delegates to append_audit_log_entry and silently NOPs on undefined_function, so these are not yet discharged by the foundation.",
+    "auth-admin-history": "Feature 1.5 Monitoring Activity — the admin daily-health view and stuck-member lookup read this store; the admin-facing searchability scenarios land with 1.5."
+  },
+  "tickets": {
+    "1.9": {
+      "status": "done",
+      "title": "Reason code list",
+      "expectedScenarioCount": 1,
+      "note": "Live tasks (closed cause-tagged list, single-source CI gate, CODEOWNERS review, screen-text-from-list) shipped in PR 02 (#544). Its one owned scenario is owner-deferred with the KPI registry (D-70/D-66), so 'done' is honest under rule C."
+    },
+    "1.14": {
+      "status": "in-progress",
+      "title": "Auth activity log and event foundation",
+      "expectedScenarioCount": 33,
+      "foundationDelivered": "PR 02 (#544): the FOUNDATION — the typed/closed/no-raw-PII event contract and server-owned correlation id (4 executable BDD scenarios), the dedicated auth_activity_log store with admin-only RLS, server-side email hashing, outcome clamp and a 90-day prune (proven by supabase/tests/auth_activity_log_test.sql), all through the one record_event write path. The 33 enumerated per-flow/admin scenarios below are NOT yet executable; they land with their flows (PRs 2.x/3.x) and the security/admin slices, each forced executable by this gate when its owner lands.",
+      "correction": "The backlog ticket previously read 'Done' with AC#2 '31 of 33 scenarios pass now'. That predates the owner's two-PR rollout (D-52) and D-5 build order, under which per-flow emission lands with each flow. Reconciled to 'in-progress' here and in the backlog; see ADR 20261207-auth-requirement-traceability."
+    }
+  },
+  "scenarios": [
+    {
+      "id": "AUTH-BDD-0928",
+      "ticket": "1.9",
+      "status": "deferred",
+      "authorityType": "decision",
+      "authority": "D-70",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Alert levels change only through the settings file",
+      "note": "Deferred with the KPI registry (D-70) and alerting (D-66). Owner-scoped out of this release."
+    },
+
+    {
+      "id": "AUTH-BDD-0038",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees each sign up step as an event with a reason"
+    },
+    {
+      "id": "AUTH-BDD-0058",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "error",
+      "audience": "member",
+      "title": "Recording the sign up event fails"
+    },
+    {
+      "id": "AUTH-BDD-0061",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "error",
+      "audience": "admin",
+      "title": "An admin sees email send failures with their reason",
+      "note": "Recording part lands with the sign-up flow; the alert sub-part is owner-deferred (D-15)."
+    },
+    {
+      "id": "AUTH-BDD-0099",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "timeout",
+      "audience": "admin",
+      "title": "An admin sees timeouts with their reason"
+    },
+    {
+      "id": "AUTH-BDD-0146",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "happy",
+      "audience": "admin",
+      "title": "Each step of a repeat sign up records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0154",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "error",
+      "audience": "admin",
+      "title": "An admin sees repeat sign up events with their reason"
+    },
+    {
+      "id": "AUTH-BDD-0187",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees the deletion and the new sign up as separate events"
+    },
+    {
+      "id": "AUTH-BDD-0377",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "edge",
+      "audience": "member",
+      "title": "Every captcha step on sign up is recorded with Turnstile's error code"
+    },
+    {
+      "id": "AUTH-BDD-0378",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-up",
+      "category": "edge",
+      "audience": "member",
+      "title": "One request id follows my sign up through every layer with no secrets logged",
+      "partialProof": "The no-raw-PII / no-secret contract is already proven at the contract layer by the activity-log foundation scenarios; full cross-layer correlation lands with the sign-up flow."
+    },
+
+    {
+      "id": "AUTH-BDD-0106",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "google-oauth",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees each Google sign up step as an event with a reason"
+    },
+    {
+      "id": "AUTH-BDD-0119",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "google-oauth",
+      "category": "error",
+      "audience": "admin",
+      "title": "An admin sees Google sign up failures with their reason"
+    },
+    {
+      "id": "AUTH-BDD-0141",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "google-oauth",
+      "category": "timeout",
+      "audience": "admin",
+      "title": "An admin sees Google sign up timeouts with their reason"
+    },
+    {
+      "id": "AUTH-BDD-0170",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "google-oauth",
+      "category": "happy",
+      "audience": "admin",
+      "title": "Each step of a repeat Google sign up records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0206",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "google-oauth",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees the deletion and the new Google sign up as separate events"
+    },
+    {
+      "id": "AUTH-BDD-0268",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "google-oauth",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every Google sign in step records an event with one request id"
+    },
+
+    {
+      "id": "AUTH-BDD-0294",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every login step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0402",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "edge",
+      "audience": "member",
+      "title": "Every captcha step on login is recorded with Turnstile's error code"
+    },
+    {
+      "id": "AUTH-BDD-0419",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "edge",
+      "audience": "admin",
+      "title": "An admin follows one login attempt by its request id"
+    },
+    {
+      "id": "AUTH-BDD-0756",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every password login step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0738",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "edge",
+      "audience": "member",
+      "title": "Every auth event really reaches the activity log",
+      "partialProof": "The no-silent-drop contract is proven at the foundation; end-to-end delivery is exercised as the first flow (sign-in) emits real events."
+    },
+    {
+      "id": "AUTH-BDD-0739",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "error",
+      "audience": "member",
+      "title": "A failed event write is reported, not swallowed",
+      "note": "Recording/report part lands with sign-in emission; the alert sub-part is owner-deferred (D-15)."
+    },
+    {
+      "id": "AUTH-BDD-0741",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "A burst of events loses none"
+    },
+
+    {
+      "id": "AUTH-BDD-0242",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "password-reset",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every reset step records an event with one request id"
+    },
+
+    {
+      "id": "AUTH-BDD-0312",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every session step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0343",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every Google session step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0817",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every start up step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0749",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "Events are deleted after the retention period",
+      "partialProof": "The 90-day prune boundary (one day inside kept, one day past deleted) is already proven at the DB layer by supabase/tests/auth_activity_log_test.sql; the member-facing assertion lands with the session/flow surface."
+    },
+
+    {
+      "id": "AUTH-BDD-0794",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-out",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every sign out step records an event with one request id"
+    },
+
+    {
+      "id": "AUTH-BDD-0844",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "mfa-two-step",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every two step step records an event with one request id"
+    },
+
+    {
+      "id": "AUTH-BDD-0892",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-security-events",
+      "category": "error",
+      "audience": "admin",
+      "title": "The audit record cannot be saved"
+    },
+    {
+      "id": "AUTH-BDD-0993",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-security-events",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees signing key changes in the audit trail"
+    },
+
+    {
+      "id": "AUTH-BDD-0908",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-admin-history",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "History older than 7 days is still searchable",
+      "partialProof": "The 90-day store that outlives Supabase's 7-day window exists (migration 20261207120000); the admin searchability view lands with Feature 1.5."
+    },
+    {
+      "id": "AUTH-BDD-0952",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-admin-history",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "Attempts older than 7 days are still found inside the retention period",
+      "partialProof": "Same store; admin lookup lands with Feature 1.5."
+    }
+  ]
+}
