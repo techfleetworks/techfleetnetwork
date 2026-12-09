@@ -12,7 +12,12 @@
 //   - RULE B: a per-ticket count mismatch reds; an undeclared authority reds; an "executable" entry with
 //     no non-@pending titled anchor reds (including one hidden inside an @pending FEATURE — the
 //     feature-level-pending hole); an invalid ticket status reds; a valid title anchor passes.
-//   - FAIL-CLOSED: a missing or malformed manifest exits 2.
+//   - RULE D (no-orphan, ADR 20261208): an executable @auth scenario with no owner id and no @foundation
+//     allowlist entry reds (invented scenario); a @foundation-tagged scenario not in the allowlist reds
+//     (no self-exemption); a stale allowlist entry reds (shrink-only); a tagged+allowlisted one passes.
+//   - RULE E (snapshot reconciliation, ADR 20261208): a manifest id not owned in the snapshot reds; a
+//     snapshot-owned id missing from the manifest reds; a manifest ticket with no snapshot entry reds.
+//   - FAIL-CLOSED: a missing or malformed manifest exits 2; a missing snapshot exits 2.
 import { describe, it, expect, afterAll } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -81,12 +86,64 @@ Feature: Activity log foundation (pending)
 `;
 
 type Manifest = Record<string, unknown>;
+type SnapshotOpt = Manifest | string | null | "derive";
 
-/** Write a fixture repo: the named feature files + (unless withManifest=false) the manifest; return root. */
+// A genuine-foundation feature: executable @auth, no owner id, carries a @foundation:<slug> tag.
+const FOUNDATION_FEATURE = "src/features/auth-rebuild/domain/foundation-demo.feature";
+const FOUNDATION_EXEC = `@auth
+Feature: Foundation checks (demo)
+  @reliability @severity:high @foundation:demo-check
+  Scenario: a foundation invariant holds
+    Given the registry
+    When it is loaded
+    Then it is valid
+`;
+// An invented executable @auth scenario: no owner id, no @foundation tag (the drift Rule D closes).
+const ORPHAN_FEATURE = "src/features/auth-rebuild/domain/orphan-demo.feature";
+const ORPHAN_EXEC = `@auth
+Feature: Orphan (demo)
+  @reliability @severity:high
+  Scenario: an invented executable scenario with no owner id
+    Given something
+    When it happens
+    Then it passes
+`;
+// An invented executable scenario in the auth-rebuild module with NO @auth feature tag. Cucumber runs on
+// `not @pending` (NOT on @auth), so this executes; Rule D must still see it via the path-based auth-feature
+// definition (HIGH-1). If Rule D only matched the @auth tag, this would ship green — the bypass it closes.
+const UNTAGGED_AUTH_FEATURE = "src/features/auth-rebuild/domain/sneaky/sneaky.feature";
+const UNTAGGED_ORPHAN_EXEC = `@reliability
+Feature: Sneaky (no @auth tag)
+  @severity:high
+  Scenario: quietly change sign-in with no owner id
+    Given something
+    When it happens
+    Then it passes
+`;
+
+/** Derive a requirements-snapshot that matches a manifest object exactly (so Rule E stays silent and the
+ * rule under test is isolated). Returns null for a string/empty manifest (a malformed manifest dies first). */
+function deriveSnapshot(manifest: Manifest | string | null): Manifest | null {
+  if (!manifest || typeof manifest !== "object") return null;
+  const byTicket: Record<string, string[]> = {};
+  for (const s of (manifest.scenarios as { id?: string; ticket?: string }[]) ?? []) {
+    if (!s || typeof s.id !== "string" || !s.ticket) continue;
+    (byTicket[s.ticket] ??= []).push(s.id);
+  }
+  const tickets: Record<string, unknown> = {};
+  for (const k of Object.keys((manifest.tickets as Record<string, unknown>) ?? {})) {
+    tickets[k] = { owned: (byTicket[k] ?? []).map((id) => ({ id, disposition: "owned" })) };
+  }
+  return { tickets };
+}
+
+/** Write a fixture repo: feature files + (unless withManifest=false) the manifest + (unless snapshot=null)
+ * the requirements snapshot (default: derived from the manifest so Rule E matches). Return the root. */
 function makeFixture(
   features: Record<string, string>,
   manifest: Manifest | string | null,
-  withManifest = true
+  withManifest = true,
+  snapshot: SnapshotOpt = "derive"
 ): string {
   const root = mkdtempSync(join(tmpdir(), "req-trace-"));
   tmps.push(root);
@@ -103,6 +160,12 @@ function makeFixture(
       typeof manifest === "string" ? manifest : JSON.stringify(manifest, null, 2) + "\n"
     );
   }
+  const snap = snapshot === "derive" ? deriveSnapshot(manifest) : snapshot;
+  if (snap !== null) {
+    const sdest = join(root, "features/auth-rebuild/requirements-snapshot.json");
+    mkdirSync(dirname(sdest), { recursive: true });
+    writeFileSync(sdest, typeof snap === "string" ? snap : JSON.stringify(snap, null, 2) + "\n");
+  }
   return root;
 }
 
@@ -112,6 +175,7 @@ function validManifest(): Manifest {
     flows: { "sign-up": SIGNUP },
     programs: {},
     decisionsUsed: { "D-70": "KPI registry deferred" },
+    foundationScenarios: [],
     tickets: { T1: { status: "in-progress", expectedScenarioCount: 1 } },
     scenarios: [
       {
@@ -122,6 +186,27 @@ function validManifest(): Manifest {
         authority: "sign-up",
       },
     ],
+  };
+}
+
+/** A manifest with ONE decision-deferred scenario (no flow needed), for Rule D / Rule E fixtures. */
+function decisionManifest(foundationScenarios: unknown[] = [], scenarios?: unknown[]): Manifest {
+  const scen = scenarios ?? [
+    {
+      id: "AUTH-BDD-0001",
+      ticket: "T1",
+      status: "deferred",
+      authorityType: "decision",
+      authority: "D-70",
+    },
+  ];
+  return {
+    flows: {},
+    programs: {},
+    decisionsUsed: { "D-70": "KPI registry deferred" },
+    foundationScenarios,
+    tickets: { T1: { status: "in-progress", expectedScenarioCount: scen.length } },
+    scenarios: scen,
   };
 }
 
@@ -213,6 +298,122 @@ describe("check-auth-requirement-traceability (smoke)", () => {
 
   it("RT-11 (FAIL-CLOSED): a malformed manifest exits 2", () => {
     const root = makeFixture({ [SIGNUP]: PENDING_FLOW }, "{ not valid json ");
+    expect(runCapture({ BDD_INDEX_ROOT: root }).code).toBe(2);
+  });
+
+  // ---- Rule D (no-orphan) ----------------------------------------------------------------------
+  const FOUNDATION_ALLOW = {
+    feature: FOUNDATION_FEATURE,
+    title: "a foundation invariant holds",
+    reason: "demo foundation check, not an owner scenario",
+  };
+
+  it("RD-1 (RULE D): an executable @auth scenario with no owner id and no @foundation entry REDS (invented)", () => {
+    const root = makeFixture({ [ORPHAN_FEATURE]: ORPHAN_EXEC }, decisionManifest([]));
+    const { code, out } = runCapture({ BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/invented scenario cannot ship/);
+  });
+
+  it("RD-2 (RULE D): a @foundation-tagged scenario NOT in the allowlist REDS (no self-exemption)", () => {
+    const root = makeFixture({ [FOUNDATION_FEATURE]: FOUNDATION_EXEC }, decisionManifest([]));
+    const { code, out } = runCapture({ BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/no self-exemption/);
+  });
+
+  it("RD-3 (RULE D): a stale allowlist entry (matches no executable scenario) REDS (shrink-only)", () => {
+    const stale = {
+      feature: "src/features/auth-rebuild/ghost.feature",
+      title: "ghost",
+      reason: "stale",
+    };
+    const root = makeFixture(
+      { [FOUNDATION_FEATURE]: FOUNDATION_EXEC },
+      decisionManifest([FOUNDATION_ALLOW, stale])
+    );
+    const { code, out } = runCapture({ BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/shrink-only/);
+  });
+
+  it("RD-4 (RULE D): a @foundation-tagged AND allowlisted scenario PASSES (positive control)", () => {
+    const root = makeFixture(
+      { [FOUNDATION_FEATURE]: FOUNDATION_EXEC },
+      decisionManifest([FOUNDATION_ALLOW])
+    );
+    expect(runCapture({ BDD_INDEX_ROOT: root }).code).toBe(0);
+  });
+
+  it("RD-5 (RULE D, HIGH-1): an UNTAGGED executable scenario in the auth-rebuild tree still REDS (no tag-dodging)", () => {
+    const root = makeFixture(
+      { [UNTAGGED_AUTH_FEATURE]: UNTAGGED_ORPHAN_EXEC },
+      decisionManifest([])
+    );
+    const { code, out } = runCapture({ BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/invented scenario cannot ship/);
+  });
+
+  // ---- Rule E (snapshot reconciliation) --------------------------------------------------------
+  const twoDecisionScenarios = [
+    {
+      id: "AUTH-BDD-0001",
+      ticket: "T1",
+      status: "deferred",
+      authorityType: "decision",
+      authority: "D-70",
+    },
+    {
+      id: "AUTH-BDD-0002",
+      ticket: "T1",
+      status: "deferred",
+      authorityType: "decision",
+      authority: "D-70",
+    },
+  ];
+
+  it("RE-1 (RULE E): a manifest id NOT owned in the snapshot REDS (ledger cannot be fabricated)", () => {
+    const snap = { tickets: { T1: { owned: [{ id: "AUTH-BDD-0001", disposition: "owned" }] } } };
+    const root = makeFixture(
+      { [SIGNUP]: PENDING_FLOW },
+      decisionManifest([], twoDecisionScenarios),
+      true,
+      snap
+    );
+    const { code, out } = runCapture({ BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/snapshot does not list/);
+  });
+
+  it("RE-2 (RULE E): a snapshot-owned id MISSING from the manifest REDS (a dropped requirement)", () => {
+    const snap = {
+      tickets: {
+        T1: {
+          owned: [
+            { id: "AUTH-BDD-0001", disposition: "owned" },
+            { id: "AUTH-BDD-0002", disposition: "owned" },
+          ],
+        },
+      },
+    };
+    const root = makeFixture({ [SIGNUP]: PENDING_FLOW }, decisionManifest([]), true, snap);
+    const { code, out } = runCapture({ BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/dropped from the ledger/);
+  });
+
+  it("RE-3 (RULE E): a manifest ticket with no snapshot entry REDS", () => {
+    const root = makeFixture({ [SIGNUP]: PENDING_FLOW }, decisionManifest([]), true, {
+      tickets: {},
+    });
+    const { code, out } = runCapture({ BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/no requirements-snapshot entry/);
+  });
+
+  it("RE-4 (FAIL-CLOSED): a missing requirements snapshot exits 2", () => {
+    const root = makeFixture({ [SIGNUP]: PENDING_FLOW }, decisionManifest([]), true, null);
     expect(runCapture({ BDD_INDEX_ROOT: root }).code).toBe(2);
   });
 });

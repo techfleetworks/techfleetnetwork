@@ -38,7 +38,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, AUDIENCE_VOCAB } from "./emit-bdd-index.mjs";
+import { buildIndex, AUDIENCE_VOCAB, isAuthFeature } from "./emit-bdd-index.mjs";
 
 // BDD_INDEX_ROOT overrides the repo root ONLY for this guard's own smoke test (throwaway fixtures);
 // never set in CI/production, so the shipped guard always reads the real repo. Must match the same
@@ -115,9 +115,8 @@ for (const f of features) {
 // the @auth tag. Individual auth features may be @pending while the rebuild wires them; the SET must stay
 // live. In the real repo the auth module must exist at all (fixture runs, keyed by BDD_INDEX_ROOT, are
 // exempt from the must-exist check since they carry a minimal tree).
-const AUTH_MODULE_PREFIX = "src/features/auth-rebuild/";
-const isAuthFeature = (f) =>
-  f.featureTags?.includes("@auth") || f.path.startsWith(AUTH_MODULE_PREFIX);
+// isAuthFeature is single-sourced in emit-bdd-index.mjs (imported above) so this guard, the traceability
+// gate's Rule D, and the index can never diverge on what counts as an auth feature.
 const authFeatures = features.filter(isAuthFeature);
 const isFixtureRun = Boolean(process.env.BDD_INDEX_ROOT);
 if (!isFixtureRun && authFeatures.length === 0) {
