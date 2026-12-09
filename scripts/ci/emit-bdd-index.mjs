@@ -150,6 +150,7 @@ function parseFeature(absPath) {
   let total = 0;
   let pendingScenarios = 0;
   const scenarioRecords = []; // { id, scenarioPending } per AUTH-BDD-#### id found in a scenario title
+  const scenarioDetail = []; // { title, tags, scenarioPending, ids } per scenario (for the no-orphan rule)
   let pendingBlock = []; // tags accumulated on contiguous tag lines, consumed by the next keyword
 
   for (const rawLine of lines) {
@@ -174,7 +175,9 @@ function parseFeature(absPath) {
       const scenarioPending = pendingBlock.includes("@pending");
       if (scenarioPending) pendingScenarios += 1;
       const scTitle = line.replace(/^Scenario( Outline)?:/, "").trim();
-      for (const id of extractScenarioIds(scTitle)) scenarioRecords.push({ id, scenarioPending });
+      const ids = extractScenarioIds(scTitle);
+      for (const id of ids) scenarioRecords.push({ id, scenarioPending });
+      scenarioDetail.push({ title: scTitle, tags: [...pendingBlock], scenarioPending, ids });
       pendingBlock = [];
       continue;
     }
@@ -218,6 +221,15 @@ function parseFeature(absPath) {
       id: r.id,
       pending: r.scenarioPending || isFeaturePending,
     })),
+    // Full per-scenario records (title, tags, ids, pending) for the no-orphan rule in
+    // check-auth-requirement-traceability.mjs. Stripped by buildIndex (not serialized), so the
+    // committed bdd-index.json shape and check-bdd-runner's byte-equality are unchanged.
+    scenarioDetail: scenarioDetail.map((s) => ({
+      title: s.title,
+      tags: s.tags,
+      ids: s.ids,
+      pending: s.scenarioPending || isFeaturePending,
+    })),
   };
 }
 
@@ -259,6 +271,45 @@ export function collectScenarioIds() {
   return out;
 }
 
+// The ONE definition of "an auth feature": tagged @auth OR living in the auth-rebuild module. Path-based
+// too, so a new auth feature cannot dodge auth-scoped rules by omitting the @auth tag (cucumber executes
+// on `not @pending`, NOT on @auth, so an untagged auth-rebuild scenario still runs — it must still be
+// seen by the gate). Single-sourced here and imported by both check-bdd-runner.mjs and
+// check-auth-requirement-traceability.mjs so the three can never diverge (previously duplicated).
+export const AUTH_MODULE_PREFIX = "src/features/auth-rebuild/";
+export const isAuthFeature = (f) =>
+  Boolean(f && (f.featureTags?.includes("@auth") || f.path?.startsWith(AUTH_MODULE_PREFIX)));
+
+// Full per-scenario records for every auth feature (isAuthFeature), for the no-orphan rule (Rule D) in
+// check-auth-requirement-traceability.mjs. Reuses the ONE feature parser so the id/pending/tag logic can
+// never diverge from the index. Returns one record per scenario: { feature, title, tags, ids, pending } —
+// unlike collectScenarioIds (one record per declared id), this returns EVERY scenario, including id-less
+// ones, so an invented executable auth scenario is visible to the gate instead of silently absent. Fails
+// closed on zero features; honors BDD_INDEX_ROOT.
+export function collectAuthScenarios() {
+  const roots = FEATURE_ROOTS.map((r) => join(ROOT, r));
+  const files = [];
+  for (const r of roots) collectFeatures(r, files);
+  if (files.length === 0)
+    die(`found zero .feature files under ${FEATURE_ROOTS.join(", ")} (zero-scan). Failing closed.`);
+
+  const out = [];
+  for (const abs of files) {
+    const parsed = parseFeature(abs);
+    if (!isAuthFeature(parsed)) continue;
+    for (const s of parsed.scenarioDetail) {
+      out.push({
+        feature: parsed.path,
+        title: s.title,
+        tags: s.tags,
+        ids: s.ids,
+        pending: s.pending,
+      });
+    }
+  }
+  return out;
+}
+
 export function buildIndex() {
   const roots = FEATURE_ROOTS.map((r) => join(ROOT, r));
   const files = [];
@@ -268,10 +319,12 @@ export function buildIndex() {
 
   const features = files
     .map((f) => {
-      // Strip the scenario-level traceability field so the serialized datastore shape (and
-      // check-bdd-runner's byte-equality reconciliation) is unchanged; it is used only by collectScenarioIds.
-      const { scenarioIds, ...rest } = parseFeature(f);
+      // Strip the scenario-level traceability fields so the serialized datastore shape (and
+      // check-bdd-runner's byte-equality reconciliation) is unchanged; they are used only by
+      // collectScenarioIds / collectAuthScenarios.
+      const { scenarioIds, scenarioDetail, ...rest } = parseFeature(f);
       void scenarioIds;
+      void scenarioDetail;
       return rest;
     })
     .sort((a, b) => a.path.localeCompare(b.path));

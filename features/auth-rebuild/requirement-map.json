@@ -31,6 +31,73 @@
     "auth-security-events": "1.14 Task 6 / TR-9 / TAC-9 — tamper-evident audit_log security slice. KNOWN OPEN DEFECT: record_event's audit_log branch delegates to append_audit_log_entry and silently NOPs on undefined_function, so these are not yet discharged by the foundation.",
     "auth-admin-history": "Feature 1.5 Monitoring Activity — the admin daily-health view and stuck-member lookup read this store; the admin-facing searchability scenarios land with 1.5."
   },
+  "$comment-foundationScenarios": [
+    "The CLOSED, CODEOWNERS-guarded allowlist of executable @auth scenarios that are genuine",
+    "foundation/infra checks, NOT owner AUTH-BDD-#### requirements (registry single-source gates, the",
+    "event contract, reason-code invariants). Rule D (no-orphan): every executable @auth scenario must",
+    "either carry an AUTH-BDD-#### id present in this manifest, OR be tagged @foundation:<slug> AND",
+    "listed here (matched by feature + title). A @foundation-tagged scenario missing here fails (no",
+    "self-exemption); a listed scenario that is absent, pending, id-bearing, or untagged fails (no stale",
+    "entries). SHRINK-ONLY: this list only shrinks as foundation scenarios are retired or absorbed into",
+    "owner scenarios; growing it needs owner review (ADR 20261208-auth-requirements-fidelity-gate)."
+  ],
+  "foundationScenarios": [
+    {
+      "feature": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "title": "The registry exposes the decided session values",
+      "reason": "Feature 1.1 settings-registry contract check (D-71/D-72), not an owner AUTH-BDD scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "title": "A setting that breaks the contract fails at load, never at runtime",
+      "reason": "Feature 1.1 fail-at-load invariant for the settings registry; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "title": "No file outside the registry may hardcode an auth duration",
+      "reason": "Feature 1.1 single-source CI gate for auth durations; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "Every reason code has one message and one cause tag",
+      "reason": "Feature 1.9 reason-code list contract; foundation, not an owner AUTH-BDD scenario (the one owned scenario is AUTH-BDD-0928, @pending)."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "An incomplete or off-list reason code fails at load, never at runtime",
+      "reason": "Feature 1.9 fail-at-load invariant for the reason-code list; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "An unknown or off-list failure is recorded as our system, never hidden",
+      "reason": "Feature 1.9 safe-default-to-system mapping; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "No file outside the owner may declare a second reason-code list",
+      "reason": "Feature 1.9 reason-code single-source CI gate; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "A secret-looking field cannot be smuggled into an event",
+      "reason": "Feature 1.14 event-contract closed-to-unknown-fields check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "An event carries only closed-list reason codes and cause tags",
+      "reason": "Feature 1.14 event-contract closed-list check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "The wire body carries only the fields that were set, and no raw bag",
+      "reason": "Feature 1.14 event wire-body minimality check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "The correlation id is server-owned, never client-supplied",
+      "reason": "Feature 1.14 server-owned correlation-id check; foundation, not an owner scenario."
+    }
+  ],
   "tickets": {
     "1.9": {
       "status": "done",

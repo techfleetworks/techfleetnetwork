@@ -10,9 +10,12 @@
 # The schema owns the closed list + the cause taxonomy; the registry owns each code's cause tag.
 /src/features/auth-rebuild/domain/reason-codes/   @mdenner1234
 
-# ─────────────── Auth requirement traceability ledger (ADR 20261207-auth-requirement-traceability) ───────────────
+# ─────────────── Auth requirement traceability ledger (ADR 20261207 + ADR 20261208) ───────────────
 # The manifest self-asserts each ticket's status and its owned-scenario count. The gate catches an
 # ACCIDENTAL drop (count mismatch), but a DELIBERATE removal + matching count decrement in one commit is
 # a scope change — it needs owner review. This makes that human control explicit.
+# ADR 20261208: the requirements snapshot is the Notion-sourced truth the manifest is reconciled against
+# (Rule E); re-exporting it, and growing the foundationScenarios allowlist (Rule D), are owner-reviewed.
 /features/auth-rebuild/requirement-map.json         @mdenner1234
+/features/auth-rebuild/requirements-snapshot.json   @mdenner1234
 /scripts/ci/check-auth-requirement-traceability.mjs @mdenner1234

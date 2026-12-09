@@ -12,14 +12,14 @@ Feature: One closed, cause-tagged auth reason-code list (Feature 1.9 / D-6 / D-7
   unknown or off-list failure is recorded as our system, so a new or hidden failure can only make
   the numbers look worse, never better. Screen text comes only from the shared message list.
 
-  @reliability @severity:high
+  @reliability @severity:high @foundation:reason-code-one-message-one-cause
   Scenario: Every reason code has one message and one cause tag
     Given the reason-code registry
     When the list is loaded
     Then every code on the closed list has exactly one member-facing message
     And every code has exactly one cause tag of system, person, or external
 
-  @reliability @severity:critical
+  @reliability @severity:critical @foundation:reason-code-incomplete-fails-at-load
   Scenario: An incomplete or off-list reason code fails at load, never at runtime
     Given a proposed reason-code list that is "<violation>"
     When the reason-code list is loaded
@@ -33,14 +33,14 @@ Feature: One closed, cause-tagged auth reason-code list (Feature 1.9 / D-6 / D-7
       | a code with no cause tag           |
       | the catch-all tagged as the person |
 
-  @security @severity:critical
+  @security @severity:critical @foundation:reason-code-unknown-is-system
   Scenario: An unknown or off-list failure is recorded as our system, never hidden
     Given an upstream failure label that is not on the closed list
     When the label is mapped to a reason code
     Then it maps to the catch-all "unexpected" code
     And that code's cause is "system" so the failure counts against us
 
-  @security @severity:high
+  @security @severity:high @foundation:reason-code-single-source
   Scenario: No file outside the owner may declare a second reason-code list
     Given the auth rebuild module with reason codes
     When the reason-code single-source gate scans it

@@ -13,26 +13,26 @@ Feature: Auth activity log — the foundation event contract (Feature 1.14 / D-6
   one write path is the service-role record_event sink; the client reaches it only through the edge
   gateway, so a dropped write is reported, never silent.
 
-  @security @quality:security @severity:critical @audience:authenticated
+  @security @quality:security @severity:critical @audience:authenticated @foundation:activity-log-no-secret-smuggled
   Scenario: A secret-looking field cannot be smuggled into an event
     Given an auth activity event with an extra "password" field
     When the event body is validated against the contract
     Then validation fails because the contract is closed to unknown fields
 
-  @reliability @severity:high @audience:authenticated
+  @reliability @severity:high @audience:authenticated @foundation:activity-log-closed-reason-codes
   Scenario: An event carries only closed-list reason codes and cause tags
     Given an auth activity event whose reason code is off the closed list
     When the event body is validated against the contract
     Then validation fails so no off-list reason code is ever recorded
 
-  @reliability @severity:high @audience:authenticated
+  @reliability @severity:high @audience:authenticated @foundation:activity-log-wire-body-minimal
   Scenario: The wire body carries only the fields that were set, and no raw bag
     Given a minimal sign-in failure event with a reason code and a cause
     When the event is mapped to its wire body
     Then the body carries only the set fields and the reason code and cause
     And the body has no key that was not set
 
-  @security @quality:security @severity:critical @audience:anonymous
+  @security @quality:security @severity:critical @audience:anonymous @foundation:activity-log-server-owned-correlation-id
   Scenario: The correlation id is server-owned, never client-supplied
     Given the auth activity event contract
     When a client builds an event
