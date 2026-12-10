@@ -402,10 +402,10 @@ Then(
 Then(
   "after each release CI compares them against the live database and fails on any drift",
   function (this: SettingsWorld) {
-    // CI-wired (ADR 20261209): the live Management-API comparison runs in the token-gated ci.yml
-    // db-schema-gate step (check-db-grants-source.mjs, no seam), not in this step. Proven here: the
-    // derivation half is sound and the gate fails closed without a token. The reconciliation
-    // discrimination (under-/over-grant reds) is in the gate's smoke test.
+    // CI-wired (ADR 20261209): the live Management-API comparison runs in the daily config-preflight.yml
+    // sweep (check-db-grants-source.mjs, no seam) — "after each release", not a per-PR gate — not in this
+    // step. Proven here: the derivation half is sound and the gate fails closed without a token. The
+    // reconciliation discrimination (under-/over-grant reds) is in the gate's smoke test.
     assert.equal(this.guardExit, 0);
   }
 );

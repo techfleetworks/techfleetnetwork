@@ -42,7 +42,7 @@
  *   test (check-db-grants-source.smoke.test.ts) and (2) the executable BDD step for AUTH-BDD-0442
  *   (features/step_definitions/auth-settings-as-code.steps.ts), which runs EXTRACT_ONLY to prove the
  *   repo-derivation half under CI=true — it does NO prod call, so it bypasses no prod verification; the
- *   live comparison runs in the token-gated ci.yml db-schema-gate step, which sets neither seam.
+ *   live comparison runs in the daily config-preflight.yml sweep, which sets neither seam.
  *
  * ci-guard-integrity: bespoke-dir-reader — reconciliation gate: readdirSync over migrations to derive
  * declared grants, then queries prod ACLs via the Management API (not a recursive content scan).

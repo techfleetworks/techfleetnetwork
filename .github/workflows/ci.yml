@@ -721,17 +721,15 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/ci/check-db-schema-present.mjs
-      # check-db-grants-source.mjs (ADR 20261209; Feature 1.1 TR-6 / SPK-3 / AUTH-BDD-0442) — reconciles
-      # the LIVE database grants + function privileges against the reviewed repo migrations and fails on
-      # drift (under-grant / anon-leak), the privilege half ADR-0036's presence gate leaves unverified.
-      # Bespoke lane, so it is wired here explicitly (the guard matrix auto-runs only critical/standard
-      # lanes). Same Management-API token + project ref + migration-change trigger as the schema step;
-      # fails closed with no token / unreachable. This is the CI job AUTH-BDD-0442's live-comparison half
-      # names (the executable BDD step proves only the repo-derivation half, extract-only).
-      - name: check-db-grants-source.mjs (live grants + functions match repo — ADR 20261209, SPK-3)
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: node scripts/ci/check-db-grants-source.mjs
+      # NOTE: the LIVE grants + function-privilege reconciliation (check-db-grants-source.mjs,
+      # ADR 20261209; Feature 1.1 TR-6 / SPK-3 / AUTH-BDD-0442) does NOT run here. A per-PR gate must
+      # verify only what THIS change declares; a full live-equality grant comparison instead reflects the
+      # whole mutable prod grant set (incl. out-of-band drift unrelated to the PR), so it would block
+      # feature PRs on pre-existing drift and depends on live prod state a PR does not own (against D-69:
+      # no live read in the per-PR path). Per this file's own model (above) and config-preflight's charter
+      # ("private-schema grants dropped"), out-of-band grant drift is swept DAILY by config-preflight.yml,
+      # which fails loud and pages Discord. The per-PR proof of AUTH-BDD-0442 is the executable BDD step
+      # (extract-only repo-derivation) + its smoke test.
 
   # ---------------------------------------------------------------------------
   # db-test — run the pgTAP suites in supabase/tests/ against a fresh local DB.

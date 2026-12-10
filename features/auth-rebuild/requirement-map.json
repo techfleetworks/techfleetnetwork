@@ -127,7 +127,7 @@
       "category": "edge",
       "audience": "admin",
       "title": "The live database matches the reviewed access rules after each release",
-      "note": "TR-6/SPK-3. The grants-and-functions gate (check-db-grants-source.mjs, ADR 20261209) derives the reviewed grant/lockdown rule sets from the repo migrations and, in the token-gated ci.yml db-schema-gate job (migration-triggered, blocking), compares them to the live database and fails on drift. The executable BDD step proves the repo-derivation half (extract-only); the live-comparison half is that CI job. The alerting-on-drift sub-part is owner-deferred (D-15); the reconciliation itself is in-release and executable. Authored at src/features/auth-rebuild/settings-as-code.feature."
+      "note": "TR-6/SPK-3. The grants-and-functions gate (check-db-grants-source.mjs, ADR 20261209) derives the reviewed grant/lockdown rule sets from the repo migrations and compares them to the live database, failing on drift. The executable BDD step proves the repo-derivation half (extract-only); the live-comparison half runs in the daily config-preflight.yml sweep (07:00 UTC + manual), which fails loud and pages Discord — the post-release signal 0442 names ('after each release'). It is deliberately NOT a per-PR check: a full live-equality grant comparison reflects the whole mutable prod grant set, so a per-PR gate would block unrelated feature PRs on pre-existing out-of-band drift (against D-69's no-live-read-in-the-per-PR-path). The alerting-on-drift refinement is owner-deferred (D-15). Authored at src/features/auth-rebuild/settings-as-code.feature."
     },
     {
       "id": "AUTH-BDD-0504",

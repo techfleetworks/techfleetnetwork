@@ -45,11 +45,24 @@ nominally checked.
 
 ## Decision
 
-Ship **`scripts/ci/check-db-grants-source.mjs`** (code `DB-GRANTS-SOURCE-001`, `ci-lane: bespoke`,
-blocking), a **two-directional, sound** reconciliation of the **explicit** `GRANT`/`REVOKE` statements
+Ship **`scripts/ci/check-db-grants-source.mjs`** (code `DB-GRANTS-SOURCE-001`, `ci-lane: bespoke`),
+a **two-directional, sound** reconciliation of the **explicit** `GRANT`/`REVOKE` statements
 in the migrations against prod ACL reality, for the API roles **`anon`, `authenticated`,
 `service_role`, and `PUBLIC`**, over **relation (table/view/sequence), function, and schema** objects.
 It reuses ADR-0036's machinery, not a second copy of it.
+
+**Where the live half runs (and where it does not).** The live comparison runs in the **daily
+`config-preflight.yml` sweep** (07:00 UTC + `workflow_dispatch`), the repo's existing home for
+out-of-band prod drift ("private-schema grants dropped" is in its charter), which fails loud and pages
+Discord via the Main failure-alert workflow. It is **deliberately NOT a per-PR required check.** A
+per-PR gate must verify only what *that change* declares; a full live-equality grant comparison instead
+reflects the whole **mutable** prod grant set — including drift unrelated to the PR — so wiring it into
+the blocking per-PR gate would (a) block an inert feature PR on pre-existing, out-of-band prod drift it
+does not own, and (b) make a per-PR merge depend on live prod state (against D-69's "no live read in the
+per-PR path"). A daily sweep is also the better literal fit for 0442 ("matches the reviewed access rules
+**after each release**"): post-release reconciliation, not a pre-merge check. The **per-PR** proof of
+AUTH-BDD-0442 is the executable BDD step (extract-only repo-derivation) + `check-db-grants-source.smoke.test.ts`;
+the **live** half is the daily sweep. This gate is read-only (TR-7), so running it daily never mutates prod.
 
 1. **Derive explicit grant net-state (static).** Over the `codeView` of each migration (the shared
    `_sql-scan.mjs` tokenizer — comments, string literals, and dollar-quoted BDD/PL bodies are masked,
@@ -86,15 +99,26 @@ It reuses ADR-0036's machinery, not a second copy of it.
    violations the gate MUST catch (a repo GRANT absent from a prod fixture → red; an `anon` privilege
    the repo REVOKEd but present in the prod fixture → red; a clean fixture → green; a missing token in
    CI → fail-closed). A zero-derived tripwire fails closed (derivation regressed or all tripwired). It
-   carries its own smoke test (`check-guard-has-test`) and is discovered into the critical/bespoke
-   lane by the guard matrix (ADR-0047) with no `ci.yml` edit.
+   carries its own smoke test (`check-guard-has-test`). As a `bespoke` lane it is **not** auto-run by the
+   guard matrix (which runs only critical/standard lanes), so its live invocation is wired **explicitly**
+   as a step in `config-preflight.yml` (the daily drift sweep), not in the per-PR `ci.yml` gate.
 
 5. **Read-only (TR-7).** The gate only *reads* prod ACLs and *reads* the migrations. It never writes
    the database, never alters a user table, id, or access rule. It reconciles; it does not apply.
 
-6. **Alerting is out of scope (D-15).** On drift the gate **fails the build** (the release-time
-   signal 0442 asks for). Paging a person/on-call is owned by the future observability service (D-65);
-   no alert work is in scope.
+6. **Alerting is out of scope (D-15).** On drift the gate **fails the daily config-preflight run**,
+   which the existing Main failure-alert workflow already surfaces to Discord — the post-release signal
+   0442 asks for, reusing the sweep's own notification path, not a new alerting system. A richer
+   per-flow alerting/on-call layer is still owned by the future observability service (D-65); no new
+   alert work is in scope here.
+
+7. **Pre-existing prod drift is a finding, not this gate's bug.** On first activation the live sweep is
+   expected to red on **drift that predates this feature** (committed lockdowns/grants never applied to
+   prod — the SPK-3 condition this gate exists to expose). That drift is a **separate, owner-triaged
+   security remediation**, not something ticket 1.1 fixes or silences: the gate's job is to surface it.
+   Whether to remediate the live grants or to record a **shrink-only** baseline of known drift (the
+   `arch-gate.waivers.json` pattern) so the sweep reds only on *new* regressions is an owner decision,
+   tracked separately from this ADR.
 
 ## Considered options
 
@@ -120,9 +144,11 @@ It reuses ADR-0036's machinery, not a second copy of it.
   and table rules as the repo") is now live-reconciled: functions/policies/rls by ADR-0036,
   privileges by this gate. The func-identity normalizer has one home. No new credential class — it
   reuses `SUPABASE_ACCESS_TOKEN`, already a repo secret for ADR-0036.
-- **Costs / limits (stated, not hidden).** (1) The **live half runs only in CI** (needs the
-  Management-API token); locally only extract-only + fixture discrimination run, so "prod matches"
-  reaches `observed` in CI, not from a developer's machine. (2) **Default-privilege and
+- **Costs / limits (stated, not hidden).** (1) The **live half runs only in the daily config-preflight
+  sweep** (needs the Management-API token); it is not a per-PR check, so a brand-new grant drift
+  introduced by a merge is caught at the next daily run (≤24 h), not at merge time. Locally and on PRs
+  only extract-only + fixture discrimination run, so "prod matches" reaches `observed` in the daily
+  sweep, not from a developer's machine or a feature PR. (2) **Default-privilege and
   ownership-implied** ACLs are not reconciled — tripwired, not asserted; a privilege that exists in
   prod purely by Postgres default and is neither granted nor revoked in the repo is out of scope by
   design (the explicit-statement surface is what the migrations own). (3) **Column-scoped** grants are
@@ -138,6 +164,8 @@ It reuses ADR-0036's machinery, not a second copy of it.
 - `src/test/smoke/check-db-grants-source.smoke.test.ts` — planted under-grant and over-grant
   violations each turn the gate red; a clean fixture passes; a CI-seam/no-token run fails closed
   (the discrimination proof, per `verifiable-quality-gates`).
-- The guard matrix (ADR-0047) lists `check-db-grants-source.mjs` in its lane; `check-guard-has-test`
-  and `check-ci-guard-integrity` stay green. **AUTH-BDD-0442** (in-release part) is wired executable
-  to this gate's reconciliation.
+- `check-db-grants-source.mjs` is a `bespoke` lane, so the guard matrix (ADR-0047) does NOT auto-run it;
+  its live invocation is wired explicitly as a step in `config-preflight.yml` (the daily sweep).
+  `check-guard-has-test` and `check-ci-guard-integrity` stay green. **AUTH-BDD-0442** (in-release part)
+  is proven per-PR by the executable BDD step (extract-only) + the smoke test; its live half runs in the
+  daily sweep.
