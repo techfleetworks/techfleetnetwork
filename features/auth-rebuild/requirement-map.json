@@ -99,6 +99,12 @@
     }
   ],
   "tickets": {
+    "1.1": {
+      "status": "in-progress",
+      "title": "Identity engine and settings as code",
+      "expectedScenarioCount": 12,
+      "note": "D-69 (merged D-47): auth setting values are hard-coded in the repo as the one source of truth and CI fails when code disagrees, with no live read and no credential. 10 owner scenarios are executable now in src/features/auth-rebuild/settings-as-code.feature via the registry/schema (parse-at-load), the code-versus-repo gate (check-auth-settings-source.mjs: Rule L 0933/0934, Rule S 0944), the single-source duration guard (0591/0931), and the SPK-3 grants/functions gate (check-db-grants-source.mjs, 0442). 0504/0505 are flow-deferred to session-lifecycle (Feature 3.3): the refresh-token reuse WINDOW is pinned in the registry now, the reuse BEHAVIOUR ships with 3.3 — so by rule C the ticket is in-progress, not done. 6 scenarios (0623/0932/0938/0939/0940/0941) are superseded by D-69 (in requirements-snapshot.json as 'superseded', not owned). ADR 20261208-auth-rebuild-feature-1.1-settings-as-code."
+    },
     "1.9": {
       "status": "done",
       "title": "Reason code list",
@@ -114,6 +120,118 @@
     }
   },
   "scenarios": [
+    {
+      "id": "AUTH-BDD-0442",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "edge",
+      "audience": "admin",
+      "title": "The live database matches the reviewed access rules after each release",
+      "note": "TR-6/SPK-3. The grants-and-functions gate (check-db-grants-source.mjs, ADR 20261209) derives the reviewed grant/lockdown rule sets from the repo migrations and, in the token-gated ci.yml db-schema-gate job (migration-triggered, blocking), compares them to the live database and fails on drift. The executable BDD step proves the repo-derivation half (extract-only); the live-comparison half is that CI job. The alerting-on-drift sub-part is owner-deferred (D-15); the reconciliation itself is in-release and executable. Authored at src/features/auth-rebuild/settings-as-code.feature."
+    },
+    {
+      "id": "AUTH-BDD-0504",
+      "ticket": "1.1",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Whoever refreshes second with a copied refresh token ends the session",
+      "note": "The refresh-token reuse WINDOW (session.refreshReuseIntervalSeconds) is pinned in the registry now; the reuse-detection BEHAVIOUR ships with Feature 3.3 (session-lifecycle flow). Committed @pending in settings-as-code.feature; the 3.3 PR flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-0505",
+      "ticket": "1.1",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "Two of my tabs refresh within the reuse window",
+      "note": "Same as 0504: the reuse window is pinned here, the two-tabs-within-window behaviour lands with Feature 3.3. Committed @pending in settings-as-code.feature."
+    },
+    {
+      "id": "AUTH-BDD-0591",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Limits cannot be changed outside the repo",
+      "note": "Rewritten to D-69 form (owner-directed trace reconciliation 2026-12-08): the auth limits (email send rate D-3, password rules, code limits) are registry values; the single-source guard reds any limit hardcoded outside the registry. No live dashboard read."
+    },
+    {
+      "id": "AUTH-BDD-0621",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "The main address is checked against the identity engine",
+      "note": "Rewritten to D-69 form (owner-directed 2026-12-08): mainAddress + redirectAllowList are registry values validated by the one contract (canonical https, allow-list covers the host). The identity engine is set by hand to match; no live read."
+    },
+    {
+      "id": "AUTH-BDD-0931",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "I change a setting with a reviewed code change",
+      "note": "Rewritten to D-69 form (owner-directed 2026-12-08): a setting changes only through a reviewed edit to the registry file in version control; the single-source guard proves no second home exists for a value to drift from. The pre-D-69 deploy-apply/live-read draft is superseded."
+    },
+    {
+      "id": "AUTH-BDD-0933",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "negative",
+      "audience": "admin",
+      "title": "CI fails a pull request when code disagrees with the settings file",
+      "note": "D-69 code-versus-repo check (already rewritten in Notion). check-auth-settings-source.mjs Rule L reds a code-length literal that disagrees with the registry (the 6-slot box while the file says 8, HB-3)."
+    },
+    {
+      "id": "AUTH-BDD-0934",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "edge",
+      "audience": "admin",
+      "title": "The code box, the email, and the identity engine use one code length",
+      "note": "Rewritten to D-69 form (owner-directed 2026-12-08): TR-3. The confirmation code length has one home in the registry; the code-versus-repo gate reds any divergent literal, so box, email and engine all read the one value."
+    },
+    {
+      "id": "AUTH-BDD-0935",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "A setting outside its allowed range fails CI",
+      "note": "The zod contract reds each out-of-range example (code_length 5/11, code_lifetime_minutes 0, min_password_length 0) at load."
+    },
+    {
+      "id": "AUTH-BDD-0936",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "negative",
+      "audience": "admin",
+      "title": "An unknown setting in the file fails CI",
+      "note": "The contract's .strict() reds an unrecognised key (the 'code_lenght' typo) at load."
+    },
+    {
+      "id": "AUTH-BDD-0937",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "admin",
+      "title": "A setting missing from the file fails CI",
+      "note": "The contract reds a settings object missing a required value (the confirmation-code lifetime) at load."
+    },
+    {
+      "id": "AUTH-BDD-0944",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Secret values are never stored in the settings file",
+      "note": "D-4. check-auth-settings-source.mjs Rule S reds a secret-shaped value (JWT / sk_ key / long hex) in the settings files; only secret NAMES may be stored, values stay in Supabase Vault."
+    },
     {
       "id": "AUTH-BDD-0928",
       "ticket": "1.9",

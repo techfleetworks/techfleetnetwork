@@ -19,6 +19,29 @@
   "source": "Notion — Auth Refactor: Tasks for Auth Refactor (Kanban) + Use Cases, BDD, and Flow Charts",
   "exportedAt": "2026-12-08",
   "tickets": {
+    "1.1": {
+      "name": "Identity engine and settings as code",
+      "owned": [
+        { "id": "AUTH-BDD-0442", "disposition": "owned" },
+        { "id": "AUTH-BDD-0504", "disposition": "owned" },
+        { "id": "AUTH-BDD-0505", "disposition": "owned" },
+        { "id": "AUTH-BDD-0591", "disposition": "owned" },
+        { "id": "AUTH-BDD-0621", "disposition": "owned" },
+        { "id": "AUTH-BDD-0931", "disposition": "owned" },
+        { "id": "AUTH-BDD-0933", "disposition": "owned" },
+        { "id": "AUTH-BDD-0934", "disposition": "owned" },
+        { "id": "AUTH-BDD-0935", "disposition": "owned" },
+        { "id": "AUTH-BDD-0936", "disposition": "owned" },
+        { "id": "AUTH-BDD-0937", "disposition": "owned" },
+        { "id": "AUTH-BDD-0944", "disposition": "owned" },
+        { "id": "AUTH-BDD-0623", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0932", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0938", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0939", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0940", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0941", "disposition": "superseded" }
+      ]
+    },
     "1.9": {
       "name": "Reason-code closed list",
       "owned": [{ "id": "AUTH-BDD-0928", "disposition": "owned" }]

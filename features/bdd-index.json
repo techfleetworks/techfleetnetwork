@@ -8,13 +8,13 @@
     "internal"
   ],
   "totals": {
-    "features": 28,
-    "scenarios": 243,
-    "executable": 19,
-    "pending": 224,
+    "features": 29,
+    "scenarios": 255,
+    "executable": 29,
+    "pending": 226,
     "byStatus": {
       "executable": 2,
-      "partial": 3,
+      "partial": 4,
       "pending": 23
     }
   },
@@ -281,6 +281,24 @@
       ],
       "audiences": [
         "anonymous"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/settings-as-code.feature",
+      "domain": "auth-rebuild",
+      "title": "Auth settings and access rules are code, checked by machine (Feature 1.1, D-69)",
+      "scenarios": {
+        "total": 12,
+        "executable": 10,
+        "pending": 2
+      },
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
       ]
     },
     {

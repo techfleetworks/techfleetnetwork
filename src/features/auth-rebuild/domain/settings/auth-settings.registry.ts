@@ -7,12 +7,16 @@
  * from here and nothing hardcodes a duration elsewhere in the rebuild
  * (`scripts/ci/check-auth-rebuild-settings-single-source.mjs` enforces that).
  *
- * Values below are the decided session timeouts, D-72 (confirmed final 2026-12-05):
- *   - member idle   = 8 hours
- *   - admin  idle   = 30 minutes
- *   - member absolute = 30 days
- *   - admin  absolute = 8 hours
- *   - warning lead  = 60 seconds
+ * Decided values below (Feature 1.1 extends the session family with code + password, ADR
+ * 20261208-auth-rebuild-feature-1.1-settings-as-code):
+ *   - session timeouts, D-72 (confirmed final 2026-12-05): member idle 8 h / admin idle 30 min /
+ *     member absolute 30 d / admin absolute 8 h / warning lead 60 s
+ *   - code length = 8 digits, D-37 (owner 2026-11-08; fixes HB-3); lifetime 60 min (owner 2026-12-09)
+ *   - password = 12+ chars, four kinds, leaked-password check on, 72-byte cap (owner 2026-11-07)
+ *   - email send rate limit = 100/hour, D-3 (owner 2026-12-09)
+ *   - refresh-token reuse window = 30 s (owner 2026-12-09)
+ *   - main address + redirect allow-list = the live Supabase URL config recorded as code (D-69)
+ * Per-address email caps (3/hour, 6/day) are Feature 1.11's, not this registry (owner 2026-12-09).
  *
  * These differ on purpose from the current live values in src/lib/session-timeout-policy.ts
  * (60 min idle / 7 day absolute, no member/admin split). This registry is INERT: nothing wires
@@ -54,7 +58,7 @@ const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-/** Raw decided values (D-72). Validated against the one contract before export. */
+/** Raw decided values. Validated against the one contract before export. */
 const decidedAuthSettings: AuthSettings = {
   session: {
     member: {
@@ -66,7 +70,37 @@ const decidedAuthSettings: AuthSettings = {
       absoluteMs: 8 * HOUR_MS, // D-72: admin absolute = 8 hours
     },
     warningLeadMs: 60 * SECOND_MS, // D-72: warn 60 seconds before idle sign-out
+    refreshReuseIntervalSeconds: 30, // owner 2026-12-09: refresh-token reuse window (behaviour in 3.3)
   },
+  // D-37 (owner 2026-11-08): the confirmation OTP is 8 digits; the box, the email, and the engine
+  // all read THIS value (TR-3), so an 8-vs-6 mismatch (HB-3) cannot recur. Lifetime 60 min (owner 2026-12-09).
+  code: {
+    length: 8,
+    lifetimeMinutes: 60,
+  },
+  // Password policy (owner 2026-11-07): 12+ chars, four kinds, leaked-password check on, 72-byte cap.
+  // The server must never accept a weaker password than the UI shows.
+  password: {
+    minLength: 12,
+    requireUppercase: true,
+    requireLowercase: true,
+    requireDigit: true,
+    requireSpecial: true,
+    leakedPasswordCheck: true,
+    maxBytes: 72,
+  },
+  // D-3 (owner 2026-12-09): auth-email send limit raised above the old 2/hour, sized to the Resend
+  // plan and ~10x today's members. Supabase's own quota runs before the Send Email hook.
+  email: {
+    sendRateLimitPerHour: 100,
+  },
+  // The live Supabase URL configuration recorded as code (D-69); see docs/runbooks/cowork-cutover-config.md.
+  mainAddress: "https://www.techfleet.network",
+  redirectAllowList: [
+    "https://www.techfleet.network/**",
+    "https://techfleet.network/**",
+    "https://techfleetnetwork.mdenner.workers.dev/**",
+  ],
 };
 
 /**
