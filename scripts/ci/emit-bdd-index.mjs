@@ -67,6 +67,9 @@ export const FEATURE_AUDIENCES = {
   "supabase/functions/resend-webhook/resend-webhook.feature": ["api-consumer", "internal"],
   "supabase/functions/techfleet-chat/fleety-modes.feature": ["authenticated"],
   "src/features/auth-rebuild/auth-settings-registry.feature": ["authenticated", "admin"],
+  // Feature 1.1 owner scenarios (settings-as-code under D-69) — admin changes settings via reviewed code;
+  // 0504/0505 (@pending) are member/authenticated refresh-reuse scenarios whose behaviour lands with 3.3.
+  "src/features/auth-rebuild/settings-as-code.feature": ["authenticated", "admin"],
   // Reason-code list (Feature 1.9) — admin reads the one-list counts/labels; the shared messages
   // render on the auth screens anonymous + authenticated users hit on a failure.
   "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature": [

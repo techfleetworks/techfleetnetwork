@@ -60,6 +60,7 @@ no audience mapping fails `check-bdd-runner`):
 | partial    | 4 / 5        | auth-rebuild         | [reason-codes](../src/features/auth-rebuild/domain/reason-codes/reason-codes.feature)         | anonymous, authenticated, admin |
 | pending    | 0 / 6        | auth-rebuild         | [recovery-link](../src/features/auth-rebuild/flows/recovery-link.feature)                     | anonymous                       |
 | pending    | 0 / 11       | auth-rebuild         | [session-lifecycle](../src/features/auth-rebuild/flows/session-lifecycle.feature)             | authenticated, admin            |
+| partial    | 10 / 12      | auth-rebuild         | [settings-as-code](../src/features/auth-rebuild/settings-as-code.feature)                     | authenticated, admin            |
 | pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                 | anonymous, admin                |
 | pending    | 0 / 8        | auth-rebuild         | [sign-out](../src/features/auth-rebuild/flows/sign-out.feature)                               | authenticated, admin            |
 | pending    | 0 / 11       | auth-rebuild         | [sign-up](../src/features/auth-rebuild/flows/sign-up.feature)                                 | anonymous                       |
@@ -78,7 +79,7 @@ no audience mapping fails `check-bdd-runner`):
 | pending    | 0 / 10       | resend-webhook       | [resend-webhook](../supabase/functions/resend-webhook/resend-webhook.feature)                 | api-consumer, internal          |
 | pending    | 0 / 13       | techfleet-chat       | [fleety-modes](../supabase/functions/techfleet-chat/fleety-modes.feature)                     | authenticated                   |
 
-**Totals: 26 features, 231 scenario definitions — 11 executable, 220 pending.**
+**Totals: 29 features, 255 scenario definitions — 29 executable, 226 pending.**
 
 > The 11 `auth-rebuild/flows/*` features are committed `@pending` specs authored from the Auth
 > Refactor Decision Record (D-1..D-80) + the D-72 value registry
