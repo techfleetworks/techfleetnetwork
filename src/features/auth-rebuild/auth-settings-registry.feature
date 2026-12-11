@@ -10,14 +10,14 @@ Feature: Auth settings have one validated home (D-71 / D-72)
   src/features/auth-rebuild/domain/settings/__tests__/auth-settings.registry.test.ts and
   src/test/smoke/check-auth-rebuild-settings-single-source.smoke.test.ts.
 
-  @reliability @severity:high
+  @reliability @severity:high @foundation:settings-session-values
   Scenario: The registry exposes the decided session values
     Given the auth settings registry
     When a consumer reads the session timeouts
     Then member idle is 8 hours and admin idle is 30 minutes
     And the warning lead is 60 seconds and the member absolute bound is 30 days
 
-  @reliability @severity:critical
+  @reliability @severity:critical @foundation:settings-contract-fails-at-load
   Scenario Outline: A setting that breaks the contract fails at load, never at runtime
     Given a proposed auth settings value that is "<violation>"
     When the registry is loaded
@@ -30,7 +30,7 @@ Feature: Auth settings have one validated home (D-71 / D-72)
       | a zero or fractional duration              |
       | an unknown extra setting key               |
 
-  @security @severity:high
+  @security @severity:high @foundation:settings-no-hardcoded-duration
   Scenario: No file outside the registry may hardcode an auth duration
     Given the auth rebuild module
     When the single-source gate scans it

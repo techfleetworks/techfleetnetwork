@@ -11,21 +11,21 @@ Feature: The auth rebuild service skeleton holds the flow, session, and cutover 
   with a fail-safe revocation contract, and per-flow cutover flags — all INERT in production. These
   scenarios prove the contracts the later flows depend on.
 
-  @reliability @severity:high
+  @reliability @severity:high @foundation:flow-machine-happy-path
   Scenario: A flow runs the happy path to signed in
     Given a new auth flow
     When it validates, submits, and sets the session for user "u-42"
     Then the flow has reached "signed_in" for user "u-42"
     And the flow is done
 
-  @reliability @severity:high
+  @reliability @severity:high @foundation:flow-machine-fail-sink
   Scenario: A failing step ends in the failed sink carrying one reason code
     Given a new auth flow
     When the flow fails with reason "invalid_credentials"
     Then the flow has reached "failed" with reason "invalid_credentials"
     And the flow is done
 
-  @security @severity:critical
+  @security @severity:critical @foundation:session-failsafe-revocation
   Scenario Outline: A session is signed out only when positively revoked — never on a transient failure
     Given a session store that reports "<report>"
     When the session is verified
@@ -38,21 +38,21 @@ Feature: The auth rebuild service skeleton holds the flow, session, and cutover 
       | revoked     | revoked       | allowed      |
       | unavailable | cannot_verify | not allowed  |
 
-  @security @severity:critical
+  @security @severity:critical @foundation:session-failsafe-unreachable
   Scenario: A session store that cannot be reached at all is never a forced sign-out
     Given a session store whose read throws
     When the session is verified
     Then the verification outcome is "cannot_verify"
     And a forced sign-out is "not allowed"
 
-  @security @severity:critical
+  @security @severity:critical @foundation:session-failsafe-refresh
   Scenario: A refresh that cannot complete never forces a sign-out
     Given a session store whose refresh reports "revoked"
     When a refresh is attempted
     Then the refresh outcome is "cannot_verify"
     And a forced sign-out is "not allowed"
 
-  @reliability @severity:high
+  @reliability @severity:high @foundation:cutover-flags-inert
   Scenario: Every flow has exactly one cutover flag and all are inert
     Given the auth cutover flag registry
     Then there is exactly one flag key per flow
