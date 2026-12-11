@@ -8,12 +8,12 @@
     "internal"
   ],
   "totals": {
-    "features": 29,
-    "scenarios": 255,
-    "executable": 29,
+    "features": 30,
+    "scenarios": 261,
+    "executable": 35,
     "pending": 226,
     "byStatus": {
-      "executable": 2,
+      "executable": 3,
       "partial": 4,
       "pending": 23
     }
@@ -281,6 +281,25 @@
       ],
       "audiences": [
         "anonymous"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/service-skeleton.feature",
+      "domain": "auth-rebuild",
+      "title": "The auth rebuild service skeleton holds the flow, session, and cutover contracts (PR 04)",
+      "scenarios": {
+        "total": 6,
+        "executable": 6,
+        "pending": 0
+      },
+      "status": "executable",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
       ]
     },
     {
