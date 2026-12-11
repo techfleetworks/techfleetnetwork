@@ -433,6 +433,12 @@ jobs:
       - run: tar --use-compress-program="zstd -d" -xf /tmp/node_modules.tar.zst
       - name: BDD index integrity (datastore in sync, auth contract live, non-vacuous)
         run: node scripts/ci/check-bdd-runner.mjs
+      # Requirement traceability (ADR 20261207-auth-requirement-traceability) — every owner-decided auth
+      # scenario (AUTH-BDD-####) is traced to executable coverage or a valid deferral authority; a rebuilt
+      # flow cannot leave its owed scenarios deferred, and a ticket cannot read "done" while it owes
+      # flow/program work. ci-lane: bespoke, wired by this step.
+      - name: Auth requirement traceability (no silently-dropped or orphaned requirement)
+        run: node scripts/ci/check-auth-requirement-traceability.mjs
       - name: Run executable Gherkin scenarios (strict)
         run: npm run test:bdd
 
@@ -715,6 +721,15 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/ci/check-db-schema-present.mjs
+      # NOTE: the LIVE grants + function-privilege reconciliation (check-db-grants-source.mjs,
+      # ADR 20261209; Feature 1.1 TR-6 / SPK-3 / AUTH-BDD-0442) does NOT run here. A per-PR gate must
+      # verify only what THIS change declares; a full live-equality grant comparison instead reflects the
+      # whole mutable prod grant set (incl. out-of-band drift unrelated to the PR), so it would block
+      # feature PRs on pre-existing drift and depends on live prod state a PR does not own (against D-69:
+      # no live read in the per-PR path). Per this file's own model (above) and config-preflight's charter
+      # ("private-schema grants dropped"), out-of-band grant drift is swept DAILY by config-preflight.yml,
+      # which fails loud and pages Discord. The per-PR proof of AUTH-BDD-0442 is the executable BDD step
+      # (extract-only repo-derivation) + its smoke test.
 
   # ---------------------------------------------------------------------------
   # db-test — run the pgTAP suites in supabase/tests/ against a fresh local DB.
@@ -931,6 +946,19 @@ jobs:
       # between runs (see the cache step). Steady-state = zero network fetches,
       # so an esm.sh / deno.land CDN blip can't fail the job.
       DENO_DIR: ${{ github.workspace }}/.deno-cache
+      # Isolate edge-function type-checking from the FRONTEND root package.json.
+      # `deno check` otherwise auto-discovers the root package.json (which has no
+      # `workspaces` field, so Deno treats the whole repo as one npm project) and
+      # resolves its ENTIRE dependency tree + `overrides` — even though edge functions
+      # import none of it (eslint, emotion, tar, …). That made a freshly security-pinned
+      # frontend dep (`tar@^8.1.4`, PR #540) red deno-check for ~24h via Deno's
+      # minimum-dependency-age policy, with zero relation to the code under test.
+      # Skipping package.json discovery makes the type-check resolve ONLY what each
+      # function actually imports — exactly what `supabase functions deploy` already does
+      # at deploy time. Min-dep-age STILL applies to the functions' real npm deps, so no
+      # supply-chain control is weakened. Guarded by
+      # src/test/regression/deno-functions-isolated.test.ts (a planted-removal reds it).
+      DENO_NO_PACKAGE_JSON: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
