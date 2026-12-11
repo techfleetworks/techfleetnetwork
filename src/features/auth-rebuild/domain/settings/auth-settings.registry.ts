@@ -1,0 +1,113 @@
+/**
+ * Auth settings registry — the ONE home for every auth setting (settings-as-code).
+ *
+ * Problem this removes: settings drift. In the audit, the biggest root cause (P1, 20
+ * findings) was auth settings living outside the code — in a dashboard — where they drift
+ * and nothing checks them. This registry is the single typed source; every consumer imports
+ * from here and nothing hardcodes a duration elsewhere in the rebuild
+ * (`scripts/ci/check-auth-rebuild-settings-single-source.mjs` enforces that).
+ *
+ * Decided values below (Feature 1.1 extends the session family with code + password, ADR
+ * 20261208-auth-rebuild-feature-1.1-settings-as-code):
+ *   - session timeouts, D-72 (confirmed final 2026-12-05): member idle 8 h / admin idle 30 min /
+ *     member absolute 30 d / admin absolute 8 h / warning lead 60 s
+ *   - code length = 8 digits, D-37 (owner 2026-11-08; fixes HB-3); lifetime 60 min (owner 2026-12-09)
+ *   - password = 12+ chars, four kinds, leaked-password check on, 72-byte cap (owner 2026-11-07)
+ *   - email send rate limit = 100/hour, D-3 (owner 2026-12-09)
+ *   - refresh-token reuse window = 30 s (owner 2026-12-09)
+ *   - main address + redirect allow-list = the live Supabase URL config recorded as code (D-69)
+ * Per-address email caps (3/hour, 6/day) are Feature 1.11's, not this registry (owner 2026-12-09).
+ *
+ * These differ on purpose from the current live values in src/lib/session-timeout-policy.ts
+ * (60 min idle / 7 day absolute, no member/admin split). This registry is INERT: nothing wires
+ * it into a live flow yet (see the module README), so it changes no behaviour for live users.
+ * Adopting these values is a later, flagged slice with its own ADR superseding ADR-0049's values.
+ *
+ * NOTE: this file deliberately does NOT declare the identifiers owned by
+ * src/lib/session-timeout-policy.ts (SESSION_IDLE_TIMEOUT_MS / SESSION_ABSOLUTE_TIMEOUT_MS /
+ * SESSION_IDLE_WARNING_MS) or the retired legacy clock names, so the ADR-0049 single-owner
+ * guard stays satisfied — this is a separate home for the NEW model, not a second clock.
+ */
+import { authSettingsSchema, type AuthSettings } from "./auth-settings.schema";
+
+/** Every property, recursively, is readonly — the compile-time half of "no consumer mutates a setting". */
+type DeepReadonly<T> = T extends (infer U)[]
+  ? ReadonlyArray<DeepReadonly<U>>
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
+
+/**
+ * Recursively freeze an object graph. `Object.freeze` is SHALLOW, so freezing only the top
+ * object leaves `session.member.idleMs` writable — a real consumer could reassign a shared
+ * setting (caught by the ASR-002 regression test). Deep-freezing makes mutation throw in strict
+ * mode at every level, so the immutability guarantee is structural, not cosmetic.
+ */
+function deepFreeze<T>(value: T): DeepReadonly<T> {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const key of Object.keys(value)) {
+      deepFreeze((value as Record<string, unknown>)[key]);
+    }
+    Object.freeze(value);
+  }
+  return value as DeepReadonly<T>;
+}
+
+const SECOND_MS = 1_000;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Raw decided values. Validated against the one contract before export. */
+const decidedAuthSettings: AuthSettings = {
+  session: {
+    member: {
+      idleMs: 8 * HOUR_MS, // D-72: member idle = 8 hours
+      absoluteMs: 30 * DAY_MS, // D-72: member absolute = 30 days
+    },
+    admin: {
+      idleMs: 30 * MINUTE_MS, // D-72: admin idle = 30 minutes
+      absoluteMs: 8 * HOUR_MS, // D-72: admin absolute = 8 hours
+    },
+    warningLeadMs: 60 * SECOND_MS, // D-72: warn 60 seconds before idle sign-out
+    refreshReuseIntervalSeconds: 30, // owner 2026-12-09: refresh-token reuse window (behaviour in 3.3)
+  },
+  // D-37 (owner 2026-11-08): the confirmation OTP is 8 digits; the box, the email, and the engine
+  // all read THIS value (TR-3), so an 8-vs-6 mismatch (HB-3) cannot recur. Lifetime 60 min (owner 2026-12-09).
+  code: {
+    length: 8,
+    lifetimeMinutes: 60,
+  },
+  // Password policy (owner 2026-11-07): 12+ chars, four kinds, leaked-password check on, 72-byte cap.
+  // The server must never accept a weaker password than the UI shows.
+  password: {
+    minLength: 12,
+    requireUppercase: true,
+    requireLowercase: true,
+    requireDigit: true,
+    requireSpecial: true,
+    leakedPasswordCheck: true,
+    maxBytes: 72,
+  },
+  // D-3 (owner 2026-12-09): auth-email send limit raised above the old 2/hour, sized to the Resend
+  // plan and ~10x today's members. Supabase's own quota runs before the Send Email hook.
+  email: {
+    sendRateLimitPerHour: 100,
+  },
+  // The live Supabase URL configuration recorded as code (D-69); see docs/runbooks/cowork-cutover-config.md.
+  mainAddress: "https://www.techfleet.network",
+  redirectAllowList: [
+    "https://www.techfleet.network/**",
+    "https://techfleet.network/**",
+    "https://techfleetnetwork.mdenner.workers.dev/**",
+  ],
+};
+
+/**
+ * The validated, frozen auth-settings registry. `parse` throws at module load if a value
+ * ever violates the contract (wrong shape, non-positive, warning below the WCAG floor,
+ * absolute not beyond idle), so a bad setting can never reach a running flow.
+ */
+export const AUTH_SETTINGS: DeepReadonly<AuthSettings> = deepFreeze(
+  authSettingsSchema.parse(decidedAuthSettings),
+);

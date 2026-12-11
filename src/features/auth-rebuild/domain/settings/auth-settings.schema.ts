@@ -1,0 +1,132 @@
+/**
+ * Auth settings — the SINGLE zod contract (D-71).
+ *
+ * One schema file is the single source of the auth-settings shape. Every type is
+ * inferred from it with `z.infer` (no codegen step). Nothing in the auth rebuild
+ * declares a second shape for these values; the registry that holds the values
+ * (`auth-settings.registry.ts`) is validated against this schema at module load,
+ * so a wrong-shaped or out-of-range value fails fast at startup instead of at runtime
+ * in a live flow.
+ *
+ * Durations are whole milliseconds, matching the repo's `*_MS` convention.
+ *
+ * Feature 1.1 (ADR 20261208-auth-rebuild-feature-1.1-settings-as-code) extends this contract
+ * beyond the session family with every setting the design depends on, each pinned to a decided value:
+ *   - `code` — confirmation OTP length (D-37, owner 2026-11-08: 8, fixes HB-3) + lifetime (owner 2026-12-09: 60 min).
+ *   - `password` — server-enforced policy (owner 2026-11-07: 12+ chars, four kinds, leaked-check on, 72-byte cap).
+ *   - `email.sendRateLimitPerHour` — the Supabase auth-email quota, raised above 2/hour (D-3; owner 2026-12-09: 100).
+ *   - `session.refreshReuseIntervalSeconds` — refresh-token reuse window (owner 2026-12-09: 30 s).
+ *   - `mainAddress` + `redirectAllowList` — the live Supabase URL config recorded as code (D-69).
+ * Per-address email caps (3/hour, 6/day) are owned by Feature 1.11, not this registry (owner 2026-12-09).
+ * Secrets are never stored here (D-4): their values stay in Supabase Vault, and the validation
+ * gate reds any secret-shaped value in the file (AUTH-BDD-0944) — no secret field is needed.
+ */
+import { z } from "zod";
+
+/** A positive, whole number of milliseconds. */
+const durationMs = z.number().int().positive();
+
+/** Idle + absolute bounds for one audience (member or admin). */
+const sessionBoundsSchema = z
+  .object({
+    /** Sign the audience out after this long with NO activity. */
+    idleMs: durationMs,
+    /** Hard backstop measured from session start — bounds an abandoned/hijacked session. */
+    absoluteMs: durationMs,
+  })
+  .strict()
+  .refine((b) => b.absoluteMs > b.idleMs, {
+    message: "absoluteMs must be greater than idleMs (the backstop cannot fire before idle)",
+    path: ["absoluteMs"],
+  });
+
+/**
+ * WCAG 2.2 — a timed sign-out must warn with enough time to act. The warning lead
+ * must never drop below this floor. (SC 2.2.1 "Timing Adjustable".)
+ */
+export const SESSION_WARNING_LEAD_FLOOR_MS = 20_000;
+
+/**
+ * Confirmation OTP. `length` is the ONE code length the generator, the email, and the UI slot
+ * count all read (TR-3), so an 8-vs-6 mismatch (HB-3/L-6) cannot recur. Decided value 8 (D-37);
+ * the allowed range 6–10 comes from AUTH-BDD-0935's failing examples (5 and 11 must red).
+ */
+const codeSchema = z
+  .object({
+    length: z.number().int().min(6).max(10),
+    /** OTP lifetime in minutes (owner 2026-12-09: 60). AUTH-BDD-0935/0937 require 0 to red. */
+    lifetimeMinutes: z.number().int().positive(),
+  })
+  .strict();
+
+/** Email-sending limits. `sendRateLimitPerHour` must be strictly above the old 2/hour (D-3). */
+const emailSchema = z
+  .object({
+    sendRateLimitPerHour: z.number().int().min(3),
+  })
+  .strict();
+
+/**
+ * A redirect allow-list entry: an absolute https URL or glob (e.g. `https://host/**`). Only https
+ * is allowed, so a `http://` or relative entry reds. The values are the live Supabase Redirect-URL
+ * configuration recorded as code (D-69); changing them is a reviewed code change.
+ */
+const redirectEntry = z
+  .string()
+  .regex(/^https:\/\/[^\s]+$/, "redirect allow-list entries must be absolute https URLs or globs");
+
+/**
+ * Server-enforced password policy (owner 2026-11-07). The server must never accept a weaker
+ * password than the UI shows. `minLength` decided value is 12; the [8, 128] bound is a CI sanity
+ * range (a 0 or 1 minimum must red — AUTH-BDD-0935's min_password_length=0 example). `maxBytes`
+ * is the 72-byte cap. `leakedPasswordCheck` is the HaveIBeenPwned toggle (owner 2026-11-08), on.
+ */
+const passwordSchema = z
+  .object({
+    minLength: z.number().int().min(8).max(128),
+    requireUppercase: z.boolean(),
+    requireLowercase: z.boolean(),
+    requireDigit: z.boolean(),
+    requireSpecial: z.boolean(),
+    leakedPasswordCheck: z.boolean(),
+    maxBytes: z.number().int().positive(),
+  })
+  .strict();
+
+export const authSettingsSchema = z
+  .object({
+    session: z
+      .object({
+        member: sessionBoundsSchema,
+        admin: sessionBoundsSchema,
+        /** How long before the idle sign-out the user is warned (a chance to stay in). */
+        warningLeadMs: durationMs,
+        /**
+         * Refresh-token reuse window in seconds (owner 2026-12-09: 30). Two tabs that refresh
+         * within this window both succeed (AUTH-BDD-0505); a reuse after it ends the session
+         * (AUTH-BDD-0504). The reuse-detection behaviour ships with Feature 3.3; the value is
+         * pinned here.
+         */
+        refreshReuseIntervalSeconds: z.number().int().positive(),
+      })
+      .strict()
+      .refine((s) => s.warningLeadMs >= SESSION_WARNING_LEAD_FLOOR_MS, {
+        message: `warningLeadMs must be at least the WCAG floor (${SESSION_WARNING_LEAD_FLOOR_MS} ms)`,
+        path: ["warningLeadMs"],
+      })
+      .refine((s) => s.warningLeadMs < Math.min(s.member.idleMs, s.admin.idleMs), {
+        message: "warningLeadMs must be shorter than the shortest idle timeout",
+        path: ["warningLeadMs"],
+      }),
+    code: codeSchema,
+    password: passwordSchema,
+    email: emailSchema,
+    /** The canonical site address (TR-1). The identity-engine Site URL is set by hand to match. */
+    mainAddress: z.string().url(),
+    /** The redirect allow-list (TR-1). At least one entry; every entry an absolute https URL/glob. */
+    redirectAllowList: z.array(redirectEntry).nonempty(),
+  })
+  .strict();
+
+/** The auth-settings shape, inferred from the one contract (D-71). */
+export type AuthSettings = z.infer<typeof authSettingsSchema>;

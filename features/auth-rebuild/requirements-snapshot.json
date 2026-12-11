@@ -1,0 +1,88 @@
+{
+  "$comment": [
+    "REQUIREMENTS SNAPSHOT — the Notion-sourced mirror of each auth-rebuild ticket's owned",
+    "AUTH-BDD-#### scenarios. requirement-map.json is reconciled against this file by",
+    "scripts/ci/check-auth-requirement-traceability.mjs Rule E: the two cannot diverge, so the",
+    "in-repo ledger cannot be fabricated against the owner's tickets (ADR 20261208-auth-requirements-fidelity-gate).",
+    "",
+    "PROVENANCE / honest limit: this is a HAND-EXPORT from the Notion Auth Refactor tickets.",
+    "There is no live Notion read in CI (the D-69 trade-off). Re-export is a CODEOWNERS-reviewed",
+    "change. For 1.9 and 1.14 this seed mirrors the #549 requirement-map, which was itself reconciled",
+    "to the Notion tickets and owner-reviewed at merge (ADR 20261207); Rule E's independence is",
+    "realized for every ticket added hereafter, whose snapshot entry is transcribed directly from its",
+    "Notion ticket body alongside — and independently of — its manifest entry.",
+    "",
+    "disposition: 'owned' = a live owner requirement the manifest MUST carry; 'superseded' = an owner",
+    "scenario the owner replaced (the manifest MAY omit it). Rule E: manifest ids for a ticket == the",
+    "ticket's 'owned' ids here, and no manifest id may be absent from this list."
+  ],
+  "source": "Notion — Auth Refactor: Tasks for Auth Refactor (Kanban) + Use Cases, BDD, and Flow Charts",
+  "exportedAt": "2026-12-08",
+  "tickets": {
+    "1.1": {
+      "name": "Identity engine and settings as code",
+      "owned": [
+        { "id": "AUTH-BDD-0442", "disposition": "owned" },
+        { "id": "AUTH-BDD-0504", "disposition": "owned" },
+        { "id": "AUTH-BDD-0505", "disposition": "owned" },
+        { "id": "AUTH-BDD-0591", "disposition": "owned" },
+        { "id": "AUTH-BDD-0621", "disposition": "owned" },
+        { "id": "AUTH-BDD-0931", "disposition": "owned" },
+        { "id": "AUTH-BDD-0933", "disposition": "owned" },
+        { "id": "AUTH-BDD-0934", "disposition": "owned" },
+        { "id": "AUTH-BDD-0935", "disposition": "owned" },
+        { "id": "AUTH-BDD-0936", "disposition": "owned" },
+        { "id": "AUTH-BDD-0937", "disposition": "owned" },
+        { "id": "AUTH-BDD-0944", "disposition": "owned" },
+        { "id": "AUTH-BDD-0623", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0932", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0938", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0939", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0940", "disposition": "superseded" },
+        { "id": "AUTH-BDD-0941", "disposition": "superseded" }
+      ]
+    },
+    "1.9": {
+      "name": "Reason-code closed list",
+      "owned": [{ "id": "AUTH-BDD-0928", "disposition": "owned" }]
+    },
+    "1.14": {
+      "name": "Auth activity log",
+      "owned": [
+        { "id": "AUTH-BDD-0038", "disposition": "owned" },
+        { "id": "AUTH-BDD-0058", "disposition": "owned" },
+        { "id": "AUTH-BDD-0061", "disposition": "owned" },
+        { "id": "AUTH-BDD-0099", "disposition": "owned" },
+        { "id": "AUTH-BDD-0106", "disposition": "owned" },
+        { "id": "AUTH-BDD-0119", "disposition": "owned" },
+        { "id": "AUTH-BDD-0141", "disposition": "owned" },
+        { "id": "AUTH-BDD-0146", "disposition": "owned" },
+        { "id": "AUTH-BDD-0154", "disposition": "owned" },
+        { "id": "AUTH-BDD-0170", "disposition": "owned" },
+        { "id": "AUTH-BDD-0187", "disposition": "owned" },
+        { "id": "AUTH-BDD-0206", "disposition": "owned" },
+        { "id": "AUTH-BDD-0242", "disposition": "owned" },
+        { "id": "AUTH-BDD-0268", "disposition": "owned" },
+        { "id": "AUTH-BDD-0294", "disposition": "owned" },
+        { "id": "AUTH-BDD-0312", "disposition": "owned" },
+        { "id": "AUTH-BDD-0343", "disposition": "owned" },
+        { "id": "AUTH-BDD-0377", "disposition": "owned" },
+        { "id": "AUTH-BDD-0378", "disposition": "owned" },
+        { "id": "AUTH-BDD-0402", "disposition": "owned" },
+        { "id": "AUTH-BDD-0419", "disposition": "owned" },
+        { "id": "AUTH-BDD-0738", "disposition": "owned" },
+        { "id": "AUTH-BDD-0739", "disposition": "owned" },
+        { "id": "AUTH-BDD-0741", "disposition": "owned" },
+        { "id": "AUTH-BDD-0749", "disposition": "owned" },
+        { "id": "AUTH-BDD-0756", "disposition": "owned" },
+        { "id": "AUTH-BDD-0794", "disposition": "owned" },
+        { "id": "AUTH-BDD-0817", "disposition": "owned" },
+        { "id": "AUTH-BDD-0844", "disposition": "owned" },
+        { "id": "AUTH-BDD-0892", "disposition": "owned" },
+        { "id": "AUTH-BDD-0908", "disposition": "owned" },
+        { "id": "AUTH-BDD-0952", "disposition": "owned" },
+        { "id": "AUTH-BDD-0993", "disposition": "owned" }
+      ]
+    }
+  }
+}

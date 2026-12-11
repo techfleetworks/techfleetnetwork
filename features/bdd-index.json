@@ -8,35 +8,297 @@
     "internal"
   ],
   "totals": {
-    "features": 15,
-    "scenarios": 133,
-    "executable": 8,
-    "pending": 125,
+    "features": 29,
+    "scenarios": 255,
+    "executable": 29,
+    "pending": 226,
     "byStatus": {
-      "excluded-auth": 1,
-      "pending": 12,
-      "executable": 1,
-      "partial": 1
+      "executable": 2,
+      "partial": 4,
+      "pending": 23
     }
   },
   "features": [
     {
-      "path": "src/features/auth/auth-redirect.feature",
-      "domain": "auth",
-      "title": "Post-auth redirect targets are validated (no open redirect / XSS)",
+      "path": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "domain": "auth-rebuild",
+      "title": "Auth settings have one validated home (D-71 / D-72)",
       "scenarios": {
         "total": 3,
-        "executable": 0,
+        "executable": 3,
+        "pending": 0
+      },
+      "status": "executable",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "domain": "auth-rebuild",
+      "title": "Auth activity log — the foundation event contract (Feature 1.14 / D-65 / D-7)",
+      "scenarios": {
+        "total": 7,
+        "executable": 4,
         "pending": 3
       },
-      "status": "excluded-auth",
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "domain": "auth-rebuild",
+      "title": "One closed, cause-tagged auth reason-code list (Feature 1.9 / D-6 / D-70)",
+      "scenarios": {
+        "total": 5,
+        "executable": 4,
+        "pending": 1
+      },
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/confirm-signup.feature",
+      "domain": "auth-rebuild",
+      "title": "Confirm sign-up (D-37 / D-25 / D-11 / D-72)",
+      "scenarios": {
+        "total": 8,
+        "executable": 0,
+        "pending": 8
+      },
+      "status": "pending",
       "featureTags": [
         "@auth",
         "@pending"
       ],
       "audiences": [
         "anonymous",
-        "authenticated"
+        "internal"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/enumeration-resistance.feature",
+      "domain": "auth-rebuild",
+      "title": "Account-enumeration resistance (D-30 / D-51)",
+      "scenarios": {
+        "total": 9,
+        "executable": 0,
+        "pending": 9
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "internal"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/google-oauth.feature",
+      "domain": "auth-rebuild",
+      "title": "Google / OAuth sign-in (D-46 / D-12 / D-78 / D-75)",
+      "scenarios": {
+        "total": 9,
+        "executable": 0,
+        "pending": 9
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/mfa-two-step.feature",
+      "domain": "auth-rebuild",
+      "title": "Two-step login with TOTP (D-14 / D-55 / D-28 / D-67)",
+      "scenarios": {
+        "total": 10,
+        "executable": 0,
+        "pending": 10
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/password-reset-complete.feature",
+      "domain": "auth-rebuild",
+      "title": "Complete a password reset (D-26 / D-24 / D-29)",
+      "scenarios": {
+        "total": 8,
+        "executable": 0,
+        "pending": 8
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/password-reset-request.feature",
+      "domain": "auth-rebuild",
+      "title": "Request a password reset (D-30 / D-9 / D-72)",
+      "scenarios": {
+        "total": 8,
+        "executable": 0,
+        "pending": 8
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/recovery-link.feature",
+      "domain": "auth-rebuild",
+      "title": "Consume a recovery / reset link (D-11 / D-34 / D-72)",
+      "scenarios": {
+        "total": 6,
+        "executable": 0,
+        "pending": 6
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/session-lifecycle.feature",
+      "domain": "auth-rebuild",
+      "title": "Session lifecycle — refresh, idle, and absolute bounds (D-23 / D-43 / D-72)",
+      "scenarios": {
+        "total": 11,
+        "executable": 0,
+        "pending": 11
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/sign-in.feature",
+      "domain": "auth-rebuild",
+      "title": "Sign in with email and password (D-13 / D-19 / D-24 / D-79 / D-80)",
+      "scenarios": {
+        "total": 10,
+        "executable": 0,
+        "pending": 10
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/sign-out.feature",
+      "domain": "auth-rebuild",
+      "title": "Sign out (D-60 / D-29 / D-43)",
+      "scenarios": {
+        "total": 8,
+        "executable": 0,
+        "pending": 8
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/sign-up.feature",
+      "domain": "auth-rebuild",
+      "title": "Sign up with email and password (D-45 / D-18 / D-57 / D-24 / D-73)",
+      "scenarios": {
+        "total": 11,
+        "executable": 0,
+        "pending": 11
+      },
+      "status": "pending",
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/settings-as-code.feature",
+      "domain": "auth-rebuild",
+      "title": "Auth settings and access rules are code, checked by machine (Feature 1.1, D-69)",
+      "scenarios": {
+        "total": 12,
+        "executable": 10,
+        "pending": 2
+      },
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
       ]
     },
     {
