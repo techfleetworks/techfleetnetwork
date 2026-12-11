@@ -1,6 +1,6 @@
 # 20261211 — Close the remaining gaps in CI migration apply (ADR-0045 hardening)
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 - Deciders: product owner (mdenner), engineering
 - Builds on: ADR-0045 (deploy-migrations.yml — the applier), ADR-0036 (db-schema-gate — the detector), ADR-0026 (expand/contract)
@@ -33,7 +33,7 @@ Two root causes, both operational, neither a flaw in the applier's design:
 
 1. **Back-dated migrations.** The four cohort migrations are stamped `20261126*`, but
    migrations stamped `20261207*` (auth-rebuild) were already applied to prod. `supabase
-   db push` refuses to insert a migration *earlier* than the ledger's head without an
+db push` refuses to insert a migration _earlier_ than the ledger's head without an
    explicit `--include-all`, because silently back-filling skipped-over migrations is how
    you apply something you never meant to. The guard is correct; the back-dated branch is
    the problem.
@@ -93,42 +93,56 @@ is SQL-Editor hand-apply, which is exactly what desynced the ledger this time.
 Option A, in this order:
 
 1. **Repair the ledger (urgent, unblocks the next migration too).** Mark the four cohort
-   migrations (and reconcile the full set) as applied, via the applier's existing
-   `workflow_dispatch → bootstrap-ledger` mode (it runs `supabase migration repair --status
-   applied` for every repo migration; idempotent, safe now because the `db-schema-gate` is
-   green on `main`, i.e. prod == `main`'s declared schema). Verify with a `dry-run` showing
-   zero pending. This is a prod ledger write — owner sign-off required.
+   migrations as applied so prod and the ledger agree again. The applier's existing
+   `bootstrap-ledger` mode is the WRONG tool here: it repairs EVERY repo migration and so
+   fails on a populated ledger with `duplicate key value violates unique constraint
+"schema_migrations_pkey"` (it assumes the empty-ledger Lovable cutover). A **targeted**
+   repair of only the four unrecorded versions is needed instead. This is a prod ledger write —
+   owner sign-off required.
 2. **Add the back-dating guard** (`scripts/ci/check-migration-order.mjs`, wired blocking):
-   fail a PR whose newest migration timestamp is `<=` the max migration timestamp on
-   `origin/main`. Ship it with a discriminating test per `verifiable-quality-gates`. This
-   makes the exact failure we hit unrepresentable.
-3. **Document + redirect the apply step:** a short runbook for the pre-merge
-   `workflow_dispatch` apply, and change the `db-schema-gate` remediation text to point at it
-   (not the SQL Editor). Removes the ledger-desync fallback from the normal path.
+   fail a PR whose newest migration version is `<=` the max migration version already on the
+   base branch (`origin/main`). Ship it with a discriminating test per
+   `verifiable-quality-gates`. This makes the exact failure we hit unrepresentable.
+3. **Redirect the apply step:** change the `db-schema-gate` remediation text to point at the
+   `workflow_dispatch` apply (not the SQL Editor). Removes the ledger-desync fallback from the
+   normal path.
 
 ## Risks and mitigations
 
-- *A bad migration auto-applies to prod.* Mitigated (unchanged from ADR-0045): migration-smoke
+- _A bad migration auto-applies to prod._ Mitigated (unchanged from ADR-0045): migration-smoke
   proves clean apply-from-scratch before merge; expand/contract keeps it backward-compatible;
   `db push` applies only unseen migrations in order; the schema-gate re-detects drift on the
   next PR.
-- *bootstrap-ledger marks an unapplied migration as applied (freezes drift).* Mitigated: run it
-  ONLY while the `db-schema-gate` is green on `main` (prod == declared schema), which is true
-  now. Verify post-repair with `dry-run` = zero pending.
-- *Forward-only; a bad apply can't be rolled back.* Unchanged repo-wide invariant — remediate
+- _A ledger repair marks an unapplied migration as applied (freezes drift)._ Mitigated: repair
+  ONLY while the `db-schema-gate` is green on `main` (prod == declared schema), and name only the
+  specific versions known applied. Verify post-repair with `dry-run` = "Remote database is up to
+  date".
+- _Forward-only; a bad apply can't be rolled back._ Unchanged repo-wide invariant — remediate
   with a forward migration. Expand/contract makes this tractable.
+
+## Implementation (2026-12-11)
+
+- **Ledger repaired.** `bootstrap-ledger` was tried first and failed exactly as the risk note
+  now records (duplicate-key on the populated ledger). A targeted `repair` mode was added to
+  `deploy-migrations.yml` (`workflow_dispatch -f mode=repair -f versions="…"` →
+  `supabase migration repair --status applied`, versions passed via env, not inline, so the
+  input cannot inject shell) and run for the four cohort versions. Verified: "Remote database is
+  up to date." The auto-applier is re-armed.
+- **Back-dating guard shipped.** `scripts/ci/check-migration-order.mjs` (ci-lane: bespoke), wired
+  into the required `gate-verify` job (fetch-depth: 0), pinned by
+  `src/test/smoke/check-migration-order.smoke.test.ts` (back-dated case → exit 1, so it reddens
+  under the discrimination gate).
+- **Remediation redirected.** `check-db-schema-present.mjs` and `check-db-grants-source.mjs` now
+  point the operator at the "Deploy migrations" workflow (`mode: push`), not the SQL Editor.
 
 ## Open questions for the owner
 
-1. OK to run the **ledger repair now** (bootstrap-ledger via workflow_dispatch)? It's a prod
-   ledger write; without it the next migration merge fails the same way.
-2. Do we want Option B (fully automatic pre-merge apply via a protected Environment) as a
+1. Do we want Option B (fully automatic pre-merge apply via a protected Environment) as a
    follow-up, or is the documented one-click dispatch enough?
 
 ## Consequences
 
-- New (if accepted): `scripts/ci/check-migration-order.mjs` + its discriminating test, wired
-  into the blocking CI set; a migration-apply runbook; an edit to the `db-schema-gate`
-  remediation message.
+- New: `scripts/ci/check-migration-order.mjs` + its discriminating test, wired into the blocking
+  CI set; a targeted `repair` mode on the applier; edits to two gates' remediation messages.
 - The four cohort migrations recorded in the prod ledger (repair), re-arming the auto-applier.
 - Follow-up tracked: Option B (automatic pre-merge apply).

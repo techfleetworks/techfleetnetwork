@@ -139,6 +139,19 @@ jobs:
             echo "::error::repair mode requires a non-empty 'versions' input (space-separated migration versions)."
             exit 1
           fi
+          # Disable pathname expansion BEFORE splitting, so a literal * in the input cannot glob to
+          # filenames, then reject any token that is not a bare migration version (digits only). Shell
+          # injection is already impossible (the value arrives via env, which bash does not re-evaluate);
+          # this additionally blocks a stray glob or typo from reaching the CLI as a spurious arg.
+          set -f
+          for v in ${VERSIONS}; do
+            case "$v" in
+              "" | *[!0-9]*)
+                echo "::error::invalid version token '$v' — migration versions are digits only (e.g. 20261126090000)."
+                exit 1
+                ;;
+            esac
+          done
           echo "Repairing ledger — marking applied: ${VERSIONS}"
           # shellcheck disable=SC2086  # word-splitting is intended: multiple version args
           supabase migration repair --status applied ${VERSIONS}

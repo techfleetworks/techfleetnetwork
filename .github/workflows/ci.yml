@@ -174,6 +174,14 @@ jobs:
       - name: Guard — no duplicate migration version prefixes
         run: node scripts/ci/check-migration-version-collision.mjs
 
+      # Migration-order guard — a NEW migration must not be BACK-DATED (version <= the latest
+      # already on base). `supabase db push` (the ADR-0045 auto-applier) refuses an out-of-order
+      # migration ("Found local migration files to be inserted before the last migration"), so a
+      # back-dated one stalls committed-but-unapplied (the PR #534 cohort failure). Needs origin/main
+      # to compute base's max — hence this job's fetch-depth: 0. ci-lane: bespoke. ADR 20261211.
+      - name: Guard — no back-dated migrations (order vs base)
+        run: node scripts/ci/check-migration-order.mjs
+
       # ADR-number guard — two ADRs sharing a number is the same collision class
       # (parallel PRs each grab "next number"). 0009/0013/0014/0016 already doubled
       # because nothing guarded it; this blocks NEW collisions (0013/0014/0016 are

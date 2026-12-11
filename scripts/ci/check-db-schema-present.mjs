@@ -1139,9 +1139,12 @@ async function main() {
     `\nprod snapshot fetched: ${rows.length} row(s) — ${CATEGORIES.map((c) => `${c.kind}=${prodByKind.get(c.kind).size}`).join(", ")}.`
   );
   console.error(
-    `\nApply the missing migration(s) to prod (Supabase Dashboard → SQL Editor), or — if an object was ` +
-      `intentionally renamed/dropped out of band — add it to ${ALLOWLIST_PATH} with a reason (the gate ` +
-      `fails closed if a waiver names an object that is actually present). See ADR-0036.`
+    `\nApply the missing migration(s) to prod via the migration workflow (GitHub → Actions → "Deploy ` +
+      `migrations" → Run workflow → mode: push), NOT the SQL Editor — the SQL Editor bypasses the ` +
+      `supabase_migrations ledger and desyncs it, which then breaks 'supabase db push' for every later ` +
+      `migration (the PR #534 failure; ADR 20261211). Or — if an object was intentionally renamed/dropped ` +
+      `out of band — add it to ${ALLOWLIST_PATH} with a reason (the gate fails closed if a waiver names an ` +
+      `object that is actually present). See ADR-0036 and ADR-0045.`
   );
   console.error(NOT_VERIFIED_NOTE);
   process.exitCode = 1;

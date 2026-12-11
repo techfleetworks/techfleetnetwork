@@ -101,7 +101,8 @@ function loadMigrations() {
   return files.map((name) => {
     const raw = readFileSync(join(MIGRATIONS_DIR, name), "utf8");
     const un = unterminatedDollarTag(raw);
-    if (un) fail(`${name}: unterminated dollar-quote (${un}) — cannot safely scan. Failing closed.`);
+    if (un)
+      fail(`${name}: unterminated dollar-quote (${un}) — cannot safely scan. Failing closed.`);
     return { name, raw, code: codeView(raw) };
   });
 }
@@ -135,7 +136,8 @@ const TRIPWIRE_RES = [
 ];
 function tripwiresOf(mig) {
   const hits = [];
-  for (const t of TRIPWIRE_RES) if (t.re.test(t.view === "raw" ? mig.raw : mig.code)) hits.push(t.tag);
+  for (const t of TRIPWIRE_RES)
+    if (t.re.test(t.view === "raw" ? mig.raw : mig.code)) hits.push(t.tag);
   return hits;
 }
 
@@ -146,9 +148,10 @@ function tripwiresOf(mig) {
 // ---------------------------------------------------------------------------
 function parseGrant(stmt) {
   const s = stmt.trim();
-  let m = /^grant\s+([\s\S]+?)\s+on\s+([\s\S]+?)\s+to\s+([\s\S]+?)(?:\s+with\s+grant\s+option)?$/i.exec(
-    s
-  );
+  let m =
+    /^grant\s+([\s\S]+?)\s+on\s+([\s\S]+?)\s+to\s+([\s\S]+?)(?:\s+with\s+grant\s+option)?$/i.exec(
+      s
+    );
   let op = "grant";
   if (!m) {
     m =
@@ -264,7 +267,8 @@ function derive(migs, sidecar) {
       if (!/^\s*(?:grant|revoke)\b/i.test(stmt)) continue;
       const g = parseGrant(stmt);
       if (!g) continue;
-      for (const role of g.roles) for (const priv of g.privs) apply(g.op, role, priv, g.target.kind, objid(g, priv));
+      for (const role of g.roles)
+        for (const priv of g.privs) apply(g.op, role, priv, g.target.kind, objid(g, priv));
     }
     for (const e of sidecar.entries[mig.name] ?? []) {
       const role = String(e.role).toLowerCase();
@@ -337,7 +341,8 @@ async function readProdRows() {
   const fixture = process.env.DB_GRANTS_PROD_FIXTURE?.trim();
   if (fixture) {
     const rows = readJson(fixture);
-    if (!Array.isArray(rows)) fail("DB_GRANTS_PROD_FIXTURE is not a JSON array of rows. Failing closed.");
+    if (!Array.isArray(rows))
+      fail("DB_GRANTS_PROD_FIXTURE is not a JSON array of rows. Failing closed.");
     return rows;
   }
   const token = process.env.SUPABASE_ACCESS_TOKEN?.trim();
@@ -356,14 +361,16 @@ async function readProdRows() {
       const page = await mgmtQuery(ref, token, `${base} limit ${PAGE} offset ${offset};`);
       for (const r of page) all.push(r);
       if (page.length < PAGE) break;
-      if (offset > 200000) fail(`prod paging for '${kind}' exceeded 200k rows — runaway; failing closed.`);
+      if (offset > 200000)
+        fail(`prod paging for '${kind}' exceeded 200k rows — runaway; failing closed.`);
     }
   }
   return all;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const backoffMs = (attempt) => Math.min(4000, 500 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 250);
+const backoffMs = (attempt) =>
+  Math.min(4000, 500 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 250);
 
 // One Management-API POST → array of rows, or fail closed. Retries transient network / 429 / 5xx with
 // backoff (this gate is blocking on every migration PR; a transient blip must not paint a false red).
@@ -395,14 +402,19 @@ async function mgmtQuery(ref, token, query) {
         await sleep(backoffMs(attempt));
         continue;
       }
-      fail(`Management API returned HTTP ${res.status}${body ? ` — ${body}` : ""} after ${MAX} attempts. Failing closed.`);
+      fail(
+        `Management API returned HTTP ${res.status}${body ? ` — ${body}` : ""} after ${MAX} attempts. Failing closed.`
+      );
     }
     if (!res.ok) {
       const body = (await res.text().catch(() => "")).slice(0, 200);
-      fail(`Management API returned HTTP ${res.status}${body ? ` — ${body}` : ""}. Failing closed.`);
+      fail(
+        `Management API returned HTTP ${res.status}${body ? ` — ${body}` : ""}. Failing closed.`
+      );
     }
     const json = await res.json().catch(() => null);
-    if (!Array.isArray(json)) fail("Management API response was not the expected array of rows. Failing closed.");
+    if (!Array.isArray(json))
+      fail("Management API response was not the expected array of rows. Failing closed.");
     return json;
   }
 }
@@ -445,7 +457,9 @@ async function main() {
   // meant to inject nothing belongs under "waived" with a reason, not "entries".
   for (const [f, arr] of Object.entries(sidecar.entries))
     if (!Array.isArray(arr) || arr.length === 0)
-      fail(`sidecar entries["${f}"] is empty — move it to "waived" with a reason, or list its grants. Failing closed.`);
+      fail(
+        `sidecar entries["${f}"] is empty — move it to "waived" with a reason, or list its grants. Failing closed.`
+      );
 
   const state = derive(migs, sidecar);
 
@@ -460,7 +474,9 @@ async function main() {
   // Zero-derived tripwire: derivation regressed or everything is tripwired/waived. A green "0 declared"
   // would be the exact vacuous false-pass this gate exists to replace. Fail closed.
   if (present.length + absent.length === 0)
-    fail(`0 grant expectations derived across all migrations — derivation regressed. Failing closed.`);
+    fail(
+      `0 grant expectations derived across all migrations — derivation regressed. Failing closed.`
+    );
 
   if (EXTRACT_ONLY) {
     console.log(`✓ ${CODE} extract-only: ${migs.length} migrations scanned.`);
@@ -507,8 +523,10 @@ async function main() {
     for (const k of over) console.error(`  - ${fmtKey(k)}`);
   }
   console.error(
-    `\nApply the missing/ lockdown migration(s) to prod (Supabase Dashboard → SQL Editor), or record a ` +
-      `reviewed exception in ${SIDECAR_PATH}. See ADR 20261209 / SPK-3.`
+    `\nApply the missing/ lockdown migration(s) to prod via the migration workflow (GitHub → Actions → ` +
+      `"Deploy migrations" → Run workflow → mode: push), NOT the SQL Editor — the SQL Editor bypasses the ` +
+      `supabase_migrations ledger and desyncs it (ADR 20261211). Or record a reviewed exception in ` +
+      `${SIDECAR_PATH}. See ADR 20261209 / SPK-3 and ADR-0045.`
   );
   process.exitCode = 1;
 }
