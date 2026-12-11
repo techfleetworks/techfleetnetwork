@@ -113,6 +113,7 @@ export const FEATURE_AUDIENCES = {
     "authenticated",
   ],
   "supabase/functions/public-courses/public-courses.feature": ["anonymous", "authenticated"],
+  "src/features/classes/cohort-publish-registration.feature": ["authenticated", "admin"],
 };
 
 /** Recursively collect `*.feature` files under `dir` (a genuinely MISSING dir → []; any other error

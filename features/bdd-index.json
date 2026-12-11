@@ -8,14 +8,14 @@
     "internal"
   ],
   "totals": {
-    "features": 30,
-    "scenarios": 261,
+    "features": 31,
+    "scenarios": 269,
     "executable": 35,
-    "pending": 226,
+    "pending": 234,
     "byStatus": {
       "executable": 3,
       "partial": 4,
-      "pending": 23
+      "pending": 24
     }
   },
   "features": [
@@ -314,6 +314,24 @@
       "status": "partial",
       "featureTags": [
         "@auth"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/classes/cohort-publish-registration.feature",
+      "domain": "classes",
+      "title": "Cohort publish and registration lifecycle",
+      "scenarios": {
+        "total": 8,
+        "executable": 0,
+        "pending": 8
+      },
+      "status": "pending",
+      "featureTags": [
+        "@pending"
       ],
       "audiences": [
         "authenticated",
