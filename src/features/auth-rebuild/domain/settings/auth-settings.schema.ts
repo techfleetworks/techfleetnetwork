@@ -93,6 +93,30 @@ const passwordSchema = z
   })
   .strict();
 
+/**
+ * DPoP proof settings (ADR 20261118-auth-data-access-bff-dpop / the B1 + DPoP Spec, RFC 9449). These
+ * govern how a device-bound proof is checked at the BFF. The spec lists them "owner to confirm"; the
+ * values in the registry are the build's PROPOSAL using RFC 9449 / OWASP standard defaults, OWNER-CONFIRM
+ * pending and owner-reviewed via CODEOWNERS on the registry file. INERT until `auth_session` ramps.
+ *   - `nonceLifetimeMs`  — how long a server-issued DPoP nonce stays valid.
+ *   - `proofClockSkewMs` — allowed clock difference when checking a proof's `iat`.
+ *   - `proofMaxAgeMs`    — how long a proof `jti` is held in the replay cache (must cover the skew window).
+ * Realtime/BFF-scale settings (socket caps, data timeout, recheck) land with the data/Realtime planes
+ * (PR 05b/05c), not here — this slice has no data-plane proxy to size.
+ */
+const dpopSchema = z
+  .object({
+    nonceLifetimeMs: durationMs,
+    proofClockSkewMs: durationMs,
+    proofMaxAgeMs: durationMs,
+  })
+  .strict()
+  .refine((d) => d.proofMaxAgeMs >= d.proofClockSkewMs, {
+    message:
+      "proofMaxAgeMs must be at least proofClockSkewMs (the replay cache must outlive the skew)",
+    path: ["proofMaxAgeMs"],
+  });
+
 export const authSettingsSchema = z
   .object({
     session: z
@@ -121,6 +145,7 @@ export const authSettingsSchema = z
     code: codeSchema,
     password: passwordSchema,
     email: emailSchema,
+    dpop: dpopSchema,
     /** The canonical site address (TR-1). The identity-engine Site URL is set by hand to match. */
     mainAddress: z.string().url(),
     /** The redirect allow-list (TR-1). At least one entry; every entry an absolute https URL/glob. */

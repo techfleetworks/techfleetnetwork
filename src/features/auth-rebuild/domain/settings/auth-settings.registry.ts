@@ -94,6 +94,14 @@ const decidedAuthSettings: AuthSettings = {
   email: {
     sendRateLimitPerHour: 100,
   },
+  // DPoP proof settings (ADR 20261118 / B1 + DPoP Spec, RFC 9449). PROPOSAL — the spec lists these
+  // "owner to confirm"; these are RFC 9449 / OWASP standard defaults pending owner confirmation, and
+  // this file is owner-reviewed via CODEOWNERS. INERT until auth_session ramps.
+  dpop: {
+    nonceLifetimeMs: 5 * MINUTE_MS, // nonce rotates every response; valid for a few minutes of clock drift
+    proofClockSkewMs: 30 * SECOND_MS, // allowed iat drift either way
+    proofMaxAgeMs: 5 * MINUTE_MS, // jti held in the replay cache this long (>= skew)
+  },
   // The live Supabase URL configuration recorded as code (D-69); see docs/runbooks/cowork-cutover-config.md.
   mainAddress: "https://www.techfleet.network",
   redirectAllowList: [
@@ -109,5 +117,5 @@ const decidedAuthSettings: AuthSettings = {
  * absolute not beyond idle), so a bad setting can never reach a running flow.
  */
 export const AUTH_SETTINGS: DeepReadonly<AuthSettings> = deepFreeze(
-  authSettingsSchema.parse(decidedAuthSettings),
+  authSettingsSchema.parse(decidedAuthSettings)
 );
