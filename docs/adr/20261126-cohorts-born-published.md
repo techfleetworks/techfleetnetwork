@@ -2,6 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-11-26
+- Updated: 2026-12-11 — landed after a 14-day stall. The PR was mergeable but the
+  `db-schema-gate` (correctly) held it until its DB objects existed in prod, which
+  never happened. On landing: the one-shot bulk backfill was dropped (owner chose
+  "just the fix", not opening every cohort), and the behavioral spec was wired into
+  the BDD index (`src/features/classes/cohort-publish-registration.feature`).
 - Deciders: product owner (mdenner), engineering
 - Amends: ADR-0061 (cohort registration_status), 20261125-cohort-registration-open-invariant
 - Related: 20260502160222 (classes & cohorts tables/RLS/RPCs), 20261118-public-classes-pages
@@ -86,9 +91,14 @@ reach an inconsistent state.
 ## Honest limits (what is NOT absolute)
 
 0. **Write-time, forward-only + existing data.** The trigger and default govern
-   writes from the moment they are applied. Existing `draft` cohorts on published,
-   future-dated classes are brought forward by the one-shot backfill
-   (`20261126092000`); genuinely ended cohorts are left closed.
+   writes from the moment they are applied, and the `published` default affects only
+   NEW cohorts. Existing `draft` cohorts are **not** bulk-published: the owner
+   (2026-12-11) chose "just the fix" over opening every current cohort, so the
+   one-shot bulk backfill was **dropped**. A pre-existing draft cohort is published
+   on request with a targeted, single-row write (verified to affect exactly that row);
+   genuinely ended cohorts are left closed. There is intentionally no UI "publish"
+   button — a born-published model has nothing to publish — so legacy drafts are the
+   only cohorts that ever need this one-time targeted write.
 1. **`end_date` is date-granular** (`current_date`, DB session tz). A cohort set
    `register_now` while valid *becomes* ended at its `end_date`; the gateway's
    `end_date >= today` filter then correctly stops showing it (it reads
@@ -102,8 +112,13 @@ reach an inconsistent state.
    DB trigger (`trg_cohort_registration_audit`, `20261126094000`) that fires on every
    change from any path — the RPC no longer writes its own (no double). So the audit
    trail cannot miss a registration change, whatever writer made it. (Its `reason`
-   column is NULL for trigger-written rows; the one-shot backfill keeps its own
-   descriptive audit row, as it runs before the trigger exists.)
+   column is NULL for trigger-written rows.) Scope limit: the audit trigger is
+   `AFTER UPDATE`, so a cohort *born* with a non-default `registration_status` would
+   not be audited at INSERT. This is not reachable today — `CohortService.create`
+   never sets `registration_status` (rows take the `coming_soon` default) and the
+   table invariant rejects a born-open row on an unpublished cohort — but if an
+   INSERT-time open state ever becomes reachable, extend the trigger to `AFTER INSERT
+   OR UPDATE`.
 4. **"Cannot fail / cannot be hacked" is not a literal guarantee.** Writes are
    restricted to owner-or-admin by RLS and the SECURITY DEFINER RPCs, and the
    invariants above are enforced at the DB; but the absence of all bugs cannot be
@@ -117,16 +132,25 @@ reach an inconsistent state.
   `published_at` set; an owner can UPDATE their own published cohort;
   `submit_class_for_review` on a published class is rejected. Plus the existing
   registration-status authorization + invariant suite.
-- vitest/BDD: `cohort-lifecycle.feature` documents born-published, the class-only
-  approval, and the open-state gate; `cohortPublicEnrollment` exhaustiveness is
+- BDD: `src/features/classes/cohort-publish-registration.feature` enumerates
+  born-published, the class-only approval, the register-before-publish guard, the
+  Submit-on-published-class refusal, the raw-write bypass, and the no-lockout
+  boundary. It is `@pending` in the executable runner because its proof lives at the
+  owning layer — the pgTAP suite above (`db-test` gate) — not in cucumber step
+  definitions; it is counted and listed in `features/bdd-index.json` + `INDEX.md`,
+  which the blocking `bdd` job reconciles. `cohortPublicEnrollment` exhaustiveness is
   already covered.
 
 ## Consequences
 
-- Changed (migrations, hand-applied to prod AFTER merge, expand-only): the
-  `cohorts_validate` trigger (invariant + `published_at`); `cohorts.status` default;
-  the teacher UPDATE RLS policy; `submit_class_for_review`; a one-shot backfill; and
-  `trg_cohort_registration_audit` + the RPC (audit moved to the trigger).
+- Changed (migrations, hand-applied to prod **before** merge — the `db-schema-gate`
+  (ADR-0036) blocks the merge until these objects exist in prod, which is what stops
+  a committed-but-unapplied migration; expand-only): the `cohorts_validate` trigger
+  (invariant + `published_at`); `cohorts.status` default; the teacher UPDATE RLS
+  policy; `submit_class_for_review`; and `trg_cohort_registration_audit` + the RPC
+  (audit moved to the trigger). The one-shot bulk backfill was dropped (see Honest
+  limit 0); legacy drafts are published by a targeted single-row write, not a
+  committed migration.
 - Changed (app): `ClassDetailPage` (remove the cohort Submit button + Publish badge,
   widen the Edit affordance to the owner); `cohort.service` (remove `submitForReview`).
 - Follow-up (not blocking): `end_date`→`finished` auto-transition; shortening the

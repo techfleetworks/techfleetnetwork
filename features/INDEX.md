@@ -64,6 +64,7 @@ no audience mapping fails `check-bdd-runner`):
 | pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                 | anonymous, admin                |
 | pending    | 0 / 8        | auth-rebuild         | [sign-out](../src/features/auth-rebuild/flows/sign-out.feature)                               | authenticated, admin            |
 | pending    | 0 / 11       | auth-rebuild         | [sign-up](../src/features/auth-rebuild/flows/sign-up.feature)                                 | anonymous                       |
+| pending    | 0 / 8        | classes              | [cohort-publish-registration](../src/features/classes/cohort-publish-registration.feature)   | authenticated, admin            |
 | pending    | 0 / 3        | _shared              | [announcement-reach](../supabase/functions/_shared/email/announcement-reach.feature)          | admin, internal                 |
 | pending    | 0 / 9        | _shared              | [figma-extract](../supabase/functions/_shared/figma-extract.feature)                          | authenticated, partner          |
 | executable | 5 / 5        | _shared              | [html-to-text](../supabase/functions/_shared/html-to-text.feature)                            | authenticated, internal         |

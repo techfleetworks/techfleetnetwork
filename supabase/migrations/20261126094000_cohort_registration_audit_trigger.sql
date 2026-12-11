@@ -6,8 +6,9 @@
 -- this cohort and when" can never silently miss a write. The RPC stops writing its own audit row (the
 -- trigger now owns it) to avoid double-counting.
 --
--- Ordering: this is applied AFTER the backfill (20261126093000), which keeps its own descriptive audit
--- insert (that migration runs before this trigger exists, so there is no double write for it).
+-- Ordering: applied after the other 20261126* cohort migrations. (The one-shot bulk backfill that
+-- previously sat at 20261126093000 was dropped before merge — the owner chose not to open every
+-- cohort; legacy drafts are published by a targeted single-row write, not a committed migration.)
 --
 -- Expand-only: a new trigger + function, and a same-signature CREATE OR REPLACE of the RPC that only
 -- REMOVES its now-duplicate audit insert (the guard + authorization are unchanged). Forward-only,
