@@ -95,9 +95,9 @@ const passwordSchema = z
 
 /**
  * DPoP proof settings (ADR 20261118-auth-data-access-bff-dpop / the B1 + DPoP Spec, RFC 9449). These
- * govern how a device-bound proof is checked at the BFF. The spec lists them "owner to confirm"; the
- * values in the registry are the build's PROPOSAL using RFC 9449 / OWASP standard defaults, OWNER-CONFIRM
- * pending and owner-reviewed via CODEOWNERS on the registry file. INERT until `auth_session` ramps.
+ * govern how a device-bound proof is checked at the BFF. The values in the registry are OWNER-DECIDED,
+ * transcribed from the canonical registry on the "Auth Refactor Use Cases" page (owner set them
+ * 2026-11-19, Release Plan blocker B5). INERT until `auth_session` ramps.
  *   - `nonceLifetimeMs`  — how long a server-issued DPoP nonce stays valid.
  *   - `proofClockSkewMs` — allowed clock difference when checking a proof's `iat`.
  *   - `proofMaxAgeMs`    — how long a proof `jti` is held in the replay cache (must cover the skew window).
