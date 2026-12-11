@@ -1,5 +1,12 @@
 {
-  "audienceVocab": ["anonymous", "authenticated", "admin", "api-consumer", "partner", "internal"],
+  "audienceVocab": [
+    "anonymous",
+    "authenticated",
+    "admin",
+    "api-consumer",
+    "partner",
+    "internal"
+  ],
   "totals": {
     "features": 32,
     "scenarios": 275,
@@ -22,8 +29,13 @@
         "pending": 0
       },
       "status": "executable",
-      "featureTags": ["@auth"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
@@ -35,8 +47,14 @@
         "pending": 3
       },
       "status": "partial",
-      "featureTags": ["@auth"],
-      "audiences": ["anonymous", "authenticated", "admin"]
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
@@ -48,8 +66,14 @@
         "pending": 1
       },
       "status": "partial",
-      "featureTags": ["@auth"],
-      "audiences": ["anonymous", "authenticated", "admin"]
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/confirm-signup.feature",
@@ -61,8 +85,14 @@
         "pending": 8
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous", "internal"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "internal"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/enumeration-resistance.feature",
@@ -74,8 +104,14 @@
         "pending": 9
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous", "internal"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "internal"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/google-oauth.feature",
@@ -87,8 +123,15 @@
         "pending": 9
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous", "authenticated", "admin"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/mfa-two-step.feature",
@@ -100,8 +143,14 @@
         "pending": 10
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/password-reset-complete.feature",
@@ -113,8 +162,15 @@
         "pending": 8
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous", "authenticated", "admin"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/password-reset-request.feature",
@@ -126,8 +182,13 @@
         "pending": 8
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/recovery-link.feature",
@@ -139,8 +200,13 @@
         "pending": 6
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/session-lifecycle.feature",
@@ -152,8 +218,14 @@
         "pending": 11
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/sign-in.feature",
@@ -165,8 +237,14 @@
         "pending": 10
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous", "admin"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/sign-out.feature",
@@ -178,8 +256,14 @@
         "pending": 8
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/flows/sign-up.feature",
@@ -191,8 +275,13 @@
         "pending": 11
       },
       "status": "pending",
-      "featureTags": ["@auth", "@pending"],
-      "audiences": ["anonymous"]
+      "featureTags": [
+        "@auth",
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/service-skeleton.feature",
@@ -204,8 +293,14 @@
         "pending": 0
       },
       "status": "executable",
-      "featureTags": ["@auth"],
-      "audiences": ["anonymous", "authenticated", "admin"]
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/session-binding.feature",
@@ -217,8 +312,13 @@
         "pending": 0
       },
       "status": "executable",
-      "featureTags": ["@auth"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/auth-rebuild/settings-as-code.feature",
@@ -230,8 +330,13 @@
         "pending": 2
       },
       "status": "partial",
-      "featureTags": ["@auth"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "src/features/classes/cohort-publish-registration.feature",
@@ -243,8 +348,13 @@
         "pending": 8
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "supabase/functions/_shared/email/announcement-reach.feature",
@@ -256,8 +366,13 @@
         "pending": 3
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["admin", "internal"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "admin",
+        "internal"
+      ]
     },
     {
       "path": "supabase/functions/_shared/figma-extract.feature",
@@ -269,8 +384,13 @@
         "pending": 9
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated", "partner"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "partner"
+      ]
     },
     {
       "path": "supabase/functions/_shared/html-to-text.feature",
@@ -283,7 +403,10 @@
       },
       "status": "executable",
       "featureTags": [],
-      "audiences": ["authenticated", "internal"]
+      "audiences": [
+        "authenticated",
+        "internal"
+      ]
     },
     {
       "path": "supabase/functions/_shared/prompt-injection.feature",
@@ -296,7 +419,10 @@
       },
       "status": "partial",
       "featureTags": [],
-      "audiences": ["authenticated", "internal"]
+      "audiences": [
+        "authenticated",
+        "internal"
+      ]
     },
     {
       "path": "supabase/functions/_shared/session-revocation.feature",
@@ -308,8 +434,13 @@
         "pending": 3
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated", "admin"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "admin"
+      ]
     },
     {
       "path": "supabase/functions/discord-interactions/fleety-2.1-discord.feature",
@@ -321,8 +452,13 @@
         "pending": 16
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated", "partner"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated",
+        "partner"
+      ]
     },
     {
       "path": "supabase/functions/fleety-extract/fleety-2.2-f-uploads.feature",
@@ -334,8 +470,12 @@
         "pending": 12
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated"
+      ]
     },
     {
       "path": "supabase/functions/handoff-download/handoff-download.feature",
@@ -347,8 +487,12 @@
         "pending": 5
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated"
+      ]
     },
     {
       "path": "supabase/functions/handoff-produce/handoff-produce.feature",
@@ -360,8 +504,12 @@
         "pending": 14
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated"
+      ]
     },
     {
       "path": "supabase/functions/handoff-submit/handoff-submit.feature",
@@ -373,8 +521,12 @@
         "pending": 12
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated"
+      ]
     },
     {
       "path": "supabase/functions/public-class-detail/public-class-detail.feature",
@@ -386,8 +538,14 @@
         "pending": 16
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["anonymous", "admin", "authenticated"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "admin",
+        "authenticated"
+      ]
     },
     {
       "path": "supabase/functions/public-courses/public-courses.feature",
@@ -399,8 +557,13 @@
         "pending": 8
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["anonymous", "authenticated"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "anonymous",
+        "authenticated"
+      ]
     },
     {
       "path": "supabase/functions/resend-webhook/resend-webhook.feature",
@@ -412,8 +575,13 @@
         "pending": 10
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["api-consumer", "internal"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "api-consumer",
+        "internal"
+      ]
     },
     {
       "path": "supabase/functions/techfleet-chat/fleety-modes.feature",
@@ -425,8 +593,12 @@
         "pending": 13
       },
       "status": "pending",
-      "featureTags": ["@pending"],
-      "audiences": ["authenticated"]
+      "featureTags": [
+        "@pending"
+      ],
+      "audiences": [
+        "authenticated"
+      ]
     }
   ]
 }

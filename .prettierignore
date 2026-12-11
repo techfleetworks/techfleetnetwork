@@ -13,3 +13,7 @@ bun.lockb
 package-lock.json
 sbom.json
 npm-audit.json
+# Generated datastore — must stay byte-identical to `scripts/ci/emit-bdd-index.mjs`
+# output (check-bdd-runner.mjs compares it byte-for-byte). Prettier reformatting it
+# would make the committed file drift from the generator and fail the bdd gate.
+features/bdd-index.json

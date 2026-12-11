@@ -72,6 +72,9 @@ function makeFixture(featureRelPaths: string[], overrides: Record<string, string
   }).toString();
   mkdirSync(join(root, "features"), { recursive: true });
   writeFileSync(join(root, "features/bdd-index.json"), json);
+  // The guard requires the generated datastore to stay prettier-ignored; give the fixture a valid
+  // .prettierignore so the positive cases pass (BDD-R8 removes the entry to prove detection).
+  writeFileSync(join(root, ".prettierignore"), "features/bdd-index.json\n");
   // INDEX.md must list every feature path AND its status + `<exec> / <total>` count (the guard now
   // reconciles the human view too). Build a faithful row per feature from the generated datastore.
   const idx = JSON.parse(json) as {
@@ -165,5 +168,16 @@ describe("check-bdd-runner (smoke)", () => {
     const { code, out } = runCapture([GUARD], { BDD_INDEX_ROOT: root });
     expect(code).toBe(1);
     expect(out).toMatch(/NONE execute/);
+  });
+
+  it("BDD-R8: dropping features/bdd-index.json from .prettierignore makes the guard RED — proves the formatter-drift protection can't be silently removed (arch-encode)", () => {
+    // A fully valid fixture, except .prettierignore no longer lists the generated datastore. A
+    // formatter rewriting it on commit would silently break the byte-exact gate, so the guard must red
+    // for THIS reason (exit 1 + the .prettierignore message), not merely non-zero.
+    const root = makeFixture(["supabase/functions/_shared/html-to-text.feature"]);
+    writeFileSync(join(root, ".prettierignore"), "dist\ncoverage\n"); // valid file, entry removed
+    const { code, out } = runCapture([GUARD], { BDD_INDEX_ROOT: root });
+    expect(code).toBe(1);
+    expect(out).toMatch(/must be listed in \.prettierignore/);
   });
 });
