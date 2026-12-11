@@ -59,6 +59,7 @@ no audience mapping fails `check-bdd-runner`):
 | pending    | 0 / 8        | auth-rebuild         | [password-reset-request](../src/features/auth-rebuild/flows/password-reset-request.feature)   | anonymous                       |
 | partial    | 4 / 5        | auth-rebuild         | [reason-codes](../src/features/auth-rebuild/domain/reason-codes/reason-codes.feature)         | anonymous, authenticated, admin |
 | pending    | 0 / 6        | auth-rebuild         | [recovery-link](../src/features/auth-rebuild/flows/recovery-link.feature)                     | anonymous                       |
+| executable | 6 / 6        | auth-rebuild         | [service-skeleton](../src/features/auth-rebuild/service-skeleton.feature)                     | anonymous, authenticated, admin |
 | pending    | 0 / 11       | auth-rebuild         | [session-lifecycle](../src/features/auth-rebuild/flows/session-lifecycle.feature)             | authenticated, admin            |
 | partial    | 10 / 12      | auth-rebuild         | [settings-as-code](../src/features/auth-rebuild/settings-as-code.feature)                     | authenticated, admin            |
 | pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                 | anonymous, admin                |

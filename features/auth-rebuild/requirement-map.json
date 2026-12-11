@@ -96,6 +96,36 @@
       "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
       "title": "The correlation id is server-owned, never client-supplied",
       "reason": "Feature 1.14 server-owned correlation-id check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A flow runs the happy path to signed in",
+      "reason": "PR 04 flow-state-machine contract (ADR 20261208-auth-flow-state-machine); the structural spine every later flow plugs into, not an owner AUTH-BDD scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A failing step ends in the failed sink carrying one reason code",
+      "reason": "PR 04 flow-state-machine fail-sink contract (ADR 20261208-auth-flow-state-machine); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A session is signed out only when positively revoked — never on a transient failure",
+      "reason": "PR 04 session-port fail-safe revocation contract (ADR 20261208-auth-rebuild-ports-and-adapters; 20261106-server-side-session-revocation); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A session store that cannot be reached at all is never a forced sign-out",
+      "reason": "PR 04 session-port fail-safe contract — a store that throws yields cannot_verify, never a forced sign-out (ADR 20261208-auth-rebuild-ports-and-adapters); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A refresh that cannot complete never forces a sign-out",
+      "reason": "PR 04 session-port fail-safe refresh contract (ADR 20261208-auth-rebuild-ports-and-adapters); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "Every flow has exactly one cutover flag and all are inert",
+      "reason": "PR 04 cutover-flag registry inertness contract (ADR 20261208-auth-cutover-flags); foundation spine, not an owner scenario."
     }
   ],
   "tickets": {

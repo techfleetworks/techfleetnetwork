@@ -67,6 +67,10 @@ export const FEATURE_AUDIENCES = {
   "supabase/functions/resend-webhook/resend-webhook.feature": ["api-consumer", "internal"],
   "supabase/functions/techfleet-chat/fleety-modes.feature": ["authenticated"],
   "src/features/auth-rebuild/auth-settings-registry.feature": ["authenticated", "admin"],
+  // Service skeleton (PR 04) — the flow machine, session fail-safe, and cutover-flag spine every later
+  // flow plugs into. Anonymous users drive the sign-in flow machine; authenticated users' sessions run
+  // the fail-safe revocation contract; admins' sessions do too. Executable (not @pending).
+  "src/features/auth-rebuild/service-skeleton.feature": ["anonymous", "authenticated", "admin"],
   // Feature 1.1 owner scenarios (settings-as-code under D-69) — admin changes settings via reviewed code;
   // 0504/0505 (@pending) are member/authenticated refresh-reuse scenarios whose behaviour lands with 3.3.
   "src/features/auth-rebuild/settings-as-code.feature": ["authenticated", "admin"],
