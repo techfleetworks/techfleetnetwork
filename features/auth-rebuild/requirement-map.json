@@ -126,6 +126,36 @@
       "feature": "src/features/auth-rebuild/service-skeleton.feature",
       "title": "Every flow has exactly one cutover flag and all are inert",
       "reason": "PR 04 cutover-flag registry inertness contract (ADR 20261208-auth-cutover-flags); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A valid device-bound request with a fresh proof is accepted",
+      "reason": "PR 05a BFF session+DPoP happy-path contract (ADR 20261211-auth-rebuild-session-store / 20261118-auth-data-access-bff-dpop); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A request with the reference but a proof from a different device key is refused",
+      "reason": "PR 05a DPoP bound-key check, threat T1 (ADR 20261118); foundation security scenario, not an owner AUTH-BDD scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A replayed DPoP proof is refused",
+      "reason": "PR 05a DPoP replay-cache refusal, RFC 9449 (ADR 20261118); foundation security scenario, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A DPoP proof without the current server nonce is refused",
+      "reason": "PR 05a DPoP nonce-freshness refusal, RFC 9449 (ADR 20261118); foundation security scenario, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "The session reference is delivered only as an HttpOnly __Host- cookie",
+      "reason": "PR 05a reference-cookie hardening, threat T5 (ADR 20261118); foundation security scenario, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A request is held or refused, and a forced sign-out happens only on positive revocation",
+      "reason": "PR 05a session fail-safe (revoked-vs-cannot-verify, ADR 20261106); foundation security scenario, not an owner scenario."
     }
   ],
   "tickets": {
@@ -273,7 +303,6 @@
       "title": "Alert levels change only through the settings file",
       "note": "Deferred with the KPI registry (D-70) and alerting (D-66). Owner-scoped out of this release."
     },
-
     {
       "id": "AUTH-BDD-0038",
       "ticket": "1.14",
@@ -366,7 +395,6 @@
       "title": "One request id follows my sign up through every layer with no secrets logged",
       "partialProof": "The no-raw-PII / no-secret contract is already proven at the contract layer by the activity-log foundation scenarios; full cross-layer correlation lands with the sign-up flow."
     },
-
     {
       "id": "AUTH-BDD-0106",
       "ticket": "1.14",
@@ -427,7 +455,6 @@
       "audience": "member",
       "title": "Every Google sign in step records an event with one request id"
     },
-
     {
       "id": "AUTH-BDD-0294",
       "ticket": "1.14",
@@ -500,7 +527,6 @@
       "audience": "member",
       "title": "A burst of events loses none"
     },
-
     {
       "id": "AUTH-BDD-0242",
       "ticket": "1.14",
@@ -511,7 +537,6 @@
       "audience": "member",
       "title": "Every reset step records an event with one request id"
     },
-
     {
       "id": "AUTH-BDD-0312",
       "ticket": "1.14",
@@ -553,7 +578,6 @@
       "title": "Events are deleted after the retention period",
       "partialProof": "The 90-day prune boundary (one day inside kept, one day past deleted) is already proven at the DB layer by supabase/tests/auth_activity_log_test.sql; the member-facing assertion lands with the session/flow surface."
     },
-
     {
       "id": "AUTH-BDD-0794",
       "ticket": "1.14",
@@ -564,7 +588,6 @@
       "audience": "member",
       "title": "Every sign out step records an event with one request id"
     },
-
     {
       "id": "AUTH-BDD-0844",
       "ticket": "1.14",
@@ -575,7 +598,6 @@
       "audience": "member",
       "title": "Every two step step records an event with one request id"
     },
-
     {
       "id": "AUTH-BDD-0892",
       "ticket": "1.14",
@@ -596,7 +618,6 @@
       "audience": "admin",
       "title": "An admin sees signing key changes in the audit trail"
     },
-
     {
       "id": "AUTH-BDD-0908",
       "ticket": "1.14",

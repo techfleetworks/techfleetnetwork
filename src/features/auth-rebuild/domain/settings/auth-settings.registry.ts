@@ -94,6 +94,16 @@ const decidedAuthSettings: AuthSettings = {
   email: {
     sendRateLimitPerHour: 100,
   },
+  // DPoP proof settings (ADR 20261118 / B1 + DPoP Spec, RFC 9449). Owner-decided values, transcribed from
+  // the canonical registry on the "Auth Refactor Use Cases, BDD, and Flow Charts" page (owner set them
+  // 2026-11-19, blocker B5 on the Release Plan). INERT until auth_session ramps. The three Realtime/BFF
+  // values the owner also set there (realtime_session_recheck_minutes 30 min, max_sockets_per_member 10,
+  // bff_data_timeout 10 s) are registered when the BFF proxy lands (PR 05c), not here.
+  dpop: {
+    nonceLifetimeMs: 5 * MINUTE_MS, // dpop_nonce_lifetime — server-issued nonce validity
+    proofClockSkewMs: 60 * SECOND_MS, // dpop_proof_clock_skew — allowed iat drift either way
+    proofMaxAgeMs: 5 * MINUTE_MS, // dpop_proof_max_age — jti held in the replay cache this long (>= skew)
+  },
   // The live Supabase URL configuration recorded as code (D-69); see docs/runbooks/cowork-cutover-config.md.
   mainAddress: "https://www.techfleet.network",
   redirectAllowList: [
@@ -109,5 +119,5 @@ const decidedAuthSettings: AuthSettings = {
  * absolute not beyond idle), so a bad setting can never reach a running flow.
  */
 export const AUTH_SETTINGS: DeepReadonly<AuthSettings> = deepFreeze(
-  authSettingsSchema.parse(decidedAuthSettings),
+  authSettingsSchema.parse(decidedAuthSettings)
 );

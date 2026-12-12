@@ -83,6 +83,22 @@ if (committedJson !== derivedJson) {
   );
 }
 
+// The generated datastore is compared byte-for-byte above, so any formatter that rewrites it
+// (prettier --write via lint-staged) silently breaks this gate on commit. Require it to stay
+// prettier-ignored, so the protection can never be dropped without failing here. (arch-encode:
+// caught when prettier reformatting bdd-index.json turned the committed file stale in CI.)
+const prettierIgnore = readText(join(ROOT, ".prettierignore"), ".prettierignore");
+const isIgnored = prettierIgnore
+  .split(/\r?\n/)
+  .map((l) => l.trim())
+  .includes("features/bdd-index.json");
+if (!isIgnored) {
+  violations.push(
+    "features/bdd-index.json must be listed in .prettierignore — it is a generated datastore " +
+      "compared byte-for-byte here, so a formatter rewriting it would break this gate on every commit."
+  );
+}
+
 // Parse the committed copy defensively — a malformed datastore is itself a failure. (The result is
 // not otherwise used; the byte-equality check above is the drift gate. Parsing here is the
 // malformed-JSON trap.)
