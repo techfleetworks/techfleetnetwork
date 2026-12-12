@@ -71,6 +71,10 @@ export const FEATURE_AUDIENCES = {
   // flow plugs into. Anonymous users drive the sign-in flow machine; authenticated users' sessions run
   // the fail-safe revocation contract; admins' sessions do too. Executable (not @pending).
   "src/features/auth-rebuild/service-skeleton.feature": ["anonymous", "authenticated", "admin"],
+  // Session + DPoP binding (PR 05a) — the device-bound opaque reference, the bound-key proof check, replay/
+  // nonce refusal, and the revoked-vs-cannot-verify fail-safe. Authenticated members and admins carry a
+  // bound session; anonymous users have none. Executable (not @pending).
+  "src/features/auth-rebuild/session-binding.feature": ["authenticated", "admin"],
   // Feature 1.1 owner scenarios (settings-as-code under D-69) — admin changes settings via reviewed code;
   // 0504/0505 (@pending) are member/authenticated refresh-reuse scenarios whose behaviour lands with 3.3.
   "src/features/auth-rebuild/settings-as-code.feature": ["authenticated", "admin"],

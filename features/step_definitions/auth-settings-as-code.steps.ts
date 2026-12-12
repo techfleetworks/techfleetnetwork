@@ -77,7 +77,12 @@ function applyRangeMutation(c: AuthSettings, setting: string, value: number): vo
 }
 
 interface Zodish {
-  issues?: Array<{ path: Array<string | number>; message?: string; code?: string; keys?: string[] }>;
+  issues?: Array<{
+    path: Array<string | number>;
+    message?: string;
+    code?: string;
+    keys?: string[];
+  }>;
   message?: string;
 }
 
@@ -130,7 +135,11 @@ Then(
     // The settings are code in git; the single-source guard passing proves the value's only home is the
     // registry file (so a change can only be a reviewed edit to it). Discrimination: the guard's 7-case
     // smoke test reds on a planted second home.
-    assert.equal(this.guardExit, 0, "the single-source guard reported a value living outside the registry");
+    assert.equal(
+      this.guardExit,
+      0,
+      "the single-source guard reported a value living outside the registry"
+    );
   }
 );
 
@@ -163,15 +172,25 @@ Then("it fails the build on such a disagreement", function (this: SettingsWorld)
   assert.equal(typeof this.guardExit, "number", "the code-versus-repo guard did not run");
 });
 
-Then("on the real repo it finds no disagreement, so the check passes", function (this: SettingsWorld) {
-  assert.equal(this.guardExit, 0, "the code-versus-repo check found a code-length disagreement on the real tree");
-});
+Then(
+  "on the real repo it finds no disagreement, so the check passes",
+  function (this: SettingsWorld) {
+    assert.equal(
+      this.guardExit,
+      0,
+      "the code-versus-repo check found a code-length disagreement on the real tree"
+    );
+  }
+);
 
 // ===== AUTH-BDD-0934 — one code length for box, email, and engine ====================================
 
-Given("the confirmation code length has exactly one home in the registry", function (this: SettingsWorld) {
-  assert.equal(typeof AUTH_SETTINGS.code.length, "number");
-});
+Given(
+  "the confirmation code length has exactly one home in the registry",
+  function (this: SettingsWorld) {
+    assert.equal(typeof AUTH_SETTINGS.code.length, "number");
+  }
+);
 
 When(
   "the code-versus-repo check scans the rebuild for a divergent code-length literal",
@@ -194,17 +213,23 @@ Then(
   "the one registry code length is a whole number the confirmation box can hold",
   function (this: SettingsWorld) {
     const n = AUTH_SETTINGS.code.length;
-    assert.ok(Number.isInteger(n) && n >= 6 && n <= 10, `code.length ${n} is outside the holdable OTP range`);
+    assert.ok(
+      Number.isInteger(n) && n >= 6 && n <= 10,
+      `code.length ${n} is outside the holdable OTP range`
+    );
   }
 );
 
 // ===== AUTH-BDD-0935 — a setting outside its allowed range fails CI (Scenario Outline) ===============
 
-Given(/^a settings file where "([^"]+)" is (\d+)$/, function (this: SettingsWorld, setting: string, value: string) {
-  const c = validCandidate();
-  applyRangeMutation(c, setting, Number(value));
-  this.candidate = c;
-});
+Given(
+  /^a settings file where "([^"]+)" is (\d+)$/,
+  function (this: SettingsWorld, setting: string, value: string) {
+    const c = validCandidate();
+    applyRangeMutation(c, setting, Number(value));
+    this.candidate = c;
+  }
+);
 
 // ----- shared validation When for 0935 / 0936 / 0937 (the registry contract is zod-parsed at load) ---
 When("the registry contract validates it", function (this: SettingsWorld) {
@@ -217,13 +242,19 @@ When("the registry contract validates it", function (this: SettingsWorld) {
   }
 });
 
-Then(/^validation fails at load and names "([^"]+)"$/, function (this: SettingsWorld, setting: string) {
-  assert.equal(this.parseThrew, true, "the contract accepted a value it must reject");
-  const token = SETTING_PATH_TOKEN[setting] ?? setting;
-  const issues = this.parseError?.issues ?? [];
-  const named = issues.some((i) => (i.path ?? []).map(String).includes(token));
-  assert.ok(named, `the validation error did not name "${setting}" (path token "${token}"): ${JSON.stringify(issues)}`);
-});
+Then(
+  /^validation fails at load and names "([^"]+)"$/,
+  function (this: SettingsWorld, setting: string) {
+    assert.equal(this.parseThrew, true, "the contract accepted a value it must reject");
+    const token = SETTING_PATH_TOKEN[setting] ?? setting;
+    const issues = this.parseError?.issues ?? [];
+    const named = issues.some((i) => (i.path ?? []).map(String).includes(token));
+    assert.ok(
+      named,
+      `the validation error did not name "${setting}" (path token "${token}"): ${JSON.stringify(issues)}`
+    );
+  }
+);
 
 // ===== AUTH-BDD-0936 — an unknown setting fails CI ==================================================
 
@@ -240,9 +271,15 @@ Then(
     assert.equal(this.parseThrew, true, "the contract accepted an unknown setting key");
     const issues = this.parseError?.issues ?? [];
     const named = issues.some(
-      (i) => i.code === "unrecognized_keys" || (i.keys ?? []).includes("code_lenght") || (i.message ?? "").includes("code_lenght")
+      (i) =>
+        i.code === "unrecognized_keys" ||
+        (i.keys ?? []).includes("code_lenght") ||
+        (i.message ?? "").includes("code_lenght")
     );
-    assert.ok(named, `the error did not flag "code_lenght" as unrecognised: ${JSON.stringify(issues)}`);
+    assert.ok(
+      named,
+      `the error did not flag "code_lenght" as unrecognised: ${JSON.stringify(issues)}`
+    );
   }
 );
 
@@ -254,12 +291,22 @@ Given("a settings file with no confirmation-code lifetime setting", function (th
   this.candidate = c;
 });
 
-Then("validation fails at load because a required setting is missing", function (this: SettingsWorld) {
-  assert.equal(this.parseThrew, true, "the contract accepted a settings object missing a required value");
-  const issues = this.parseError?.issues ?? [];
-  const named = issues.some((i) => (i.path ?? []).map(String).includes("lifetimeMinutes"));
-  assert.ok(named, `the error did not name the missing lifetime setting: ${JSON.stringify(issues)}`);
-});
+Then(
+  "validation fails at load because a required setting is missing",
+  function (this: SettingsWorld) {
+    assert.equal(
+      this.parseThrew,
+      true,
+      "the contract accepted a settings object missing a required value"
+    );
+    const issues = this.parseError?.issues ?? [];
+    const named = issues.some((i) => (i.path ?? []).map(String).includes("lifetimeMinutes"));
+    assert.ok(
+      named,
+      `the error did not name the missing lifetime setting: ${JSON.stringify(issues)}`
+    );
+  }
+);
 
 // ===== AUTH-BDD-0944 — secret values are never stored in the settings file ==========================
 
@@ -282,16 +329,22 @@ Then("it fails the build on any secret-shaped value", function (this: SettingsWo
   assert.equal(typeof this.guardExit, "number", "the no-secret guard did not run");
 });
 
-Then("on the real settings files it finds none, so the check passes", function (this: SettingsWorld) {
-  assert.equal(this.guardExit, 0, "a secret-shaped value is present in the settings files");
-});
+Then(
+  "on the real settings files it finds none, so the check passes",
+  function (this: SettingsWorld) {
+    assert.equal(this.guardExit, 0, "a secret-shaped value is present in the settings files");
+  }
+);
 
 // ===== AUTH-BDD-0591 — limits cannot be changed outside the repo ====================================
 
 Given(
   "the auth limits live in the registry, like the email send rate and the password rules",
   function (this: SettingsWorld) {
-    assert.ok(AUTH_SETTINGS.email.sendRateLimitPerHour > 0, "email send-rate limit missing from the registry");
+    assert.ok(
+      AUTH_SETTINGS.email.sendRateLimitPerHour > 0,
+      "email send-rate limit missing from the registry"
+    );
     assert.ok(AUTH_SETTINGS.password.minLength > 0, "password policy missing from the registry");
   }
 );
@@ -339,6 +392,7 @@ When("the registry contract validates them", function (this: SettingsWorld) {
       code: AUTH_SETTINGS.code,
       password: AUTH_SETTINGS.password,
       email: AUTH_SETTINGS.email,
+      dpop: AUTH_SETTINGS.dpop,
       mainAddress: AUTH_SETTINGS.mainAddress,
       redirectAllowList: [...AUTH_SETTINGS.redirectAllowList],
     });
@@ -357,7 +411,10 @@ Then("the main address is a canonical https URL", function (this: SettingsWorld)
 
 Then("every redirect allow-list entry is an absolute https URL", function (this: SettingsWorld) {
   for (const entry of AUTH_SETTINGS.redirectAllowList) {
-    assert.ok(/^https:\/\/[^\s]+$/.test(entry), `redirect entry "${entry}" is not an absolute https URL`);
+    assert.ok(
+      /^https:\/\/[^\s]+$/.test(entry),
+      `redirect entry "${entry}" is not an absolute https URL`
+    );
   }
 });
 
@@ -369,9 +426,12 @@ Then("the allow-list covers the main address host", function (this: SettingsWorl
 
 // ===== AUTH-BDD-0442 — the live database matches the reviewed access rules after each release ========
 
-Given("the repo migrations declare the database grants and functions", function (this: SettingsWorld) {
-  // nothing to arrange — the grants gate reads supabase/migrations
-});
+Given(
+  "the repo migrations declare the database grants and functions",
+  function (this: SettingsWorld) {
+    // nothing to arrange — the grants gate reads supabase/migrations
+  }
+);
 
 When(
   "the grants-and-functions check derives the reviewed access rules from the repo",

@@ -49,7 +49,7 @@ no audience mapping fails `check-bdd-runner`):
 
 | Status     | Exec / Total | Domain               | Feature                                                                                       | Audiences                       |
 | ---------- | ------------ | -------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
-| partial    | 4 / 7        | auth-rebuild         | [activity-log](../src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature)     | anonymous, authenticated, admin |
+| partial    | 4 / 7        | auth-rebuild         | [activity-log](../src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature)    | anonymous, authenticated, admin |
 | executable | 3 / 3        | auth-rebuild         | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature)         | authenticated, admin            |
 | pending    | 0 / 8        | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                   | anonymous, internal             |
 | pending    | 0 / 9        | auth-rebuild         | [enumeration-resistance](../src/features/auth-rebuild/flows/enumeration-resistance.feature)   | anonymous, internal             |
@@ -60,12 +60,13 @@ no audience mapping fails `check-bdd-runner`):
 | partial    | 4 / 5        | auth-rebuild         | [reason-codes](../src/features/auth-rebuild/domain/reason-codes/reason-codes.feature)         | anonymous, authenticated, admin |
 | pending    | 0 / 6        | auth-rebuild         | [recovery-link](../src/features/auth-rebuild/flows/recovery-link.feature)                     | anonymous                       |
 | executable | 6 / 6        | auth-rebuild         | [service-skeleton](../src/features/auth-rebuild/service-skeleton.feature)                     | anonymous, authenticated, admin |
+| executable | 6 / 6        | auth-rebuild         | [session-binding](../src/features/auth-rebuild/session-binding.feature)                       | authenticated, admin            |
 | pending    | 0 / 11       | auth-rebuild         | [session-lifecycle](../src/features/auth-rebuild/flows/session-lifecycle.feature)             | authenticated, admin            |
 | partial    | 10 / 12      | auth-rebuild         | [settings-as-code](../src/features/auth-rebuild/settings-as-code.feature)                     | authenticated, admin            |
 | pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                 | anonymous, admin                |
 | pending    | 0 / 8        | auth-rebuild         | [sign-out](../src/features/auth-rebuild/flows/sign-out.feature)                               | authenticated, admin            |
 | pending    | 0 / 11       | auth-rebuild         | [sign-up](../src/features/auth-rebuild/flows/sign-up.feature)                                 | anonymous                       |
-| pending    | 0 / 8        | classes              | [cohort-publish-registration](../src/features/classes/cohort-publish-registration.feature)   | authenticated, admin            |
+| pending    | 0 / 8        | classes              | [cohort-publish-registration](../src/features/classes/cohort-publish-registration.feature)    | authenticated, admin            |
 | pending    | 0 / 3        | _shared              | [announcement-reach](../supabase/functions/_shared/email/announcement-reach.feature)          | admin, internal                 |
 | pending    | 0 / 9        | _shared              | [figma-extract](../supabase/functions/_shared/figma-extract.feature)                          | authenticated, partner          |
 | executable | 5 / 5        | _shared              | [html-to-text](../supabase/functions/_shared/html-to-text.feature)                            | authenticated, internal         |

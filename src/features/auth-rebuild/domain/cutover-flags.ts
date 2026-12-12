@@ -20,6 +20,7 @@ export const AUTH_CUTOVER_FLAGS = {
   sign_out: "auth_signout",
   mfa: "auth_two_step",
   session_refresh: "auth_refresh",
+  session: "auth_session",
 } as const;
 
 export type AuthCutoverFlow = keyof typeof AUTH_CUTOVER_FLAGS;
@@ -27,5 +28,5 @@ export type AuthCutoverFlagKey = (typeof AUTH_CUTOVER_FLAGS)[AuthCutoverFlow];
 
 /** Every legal flag key, frozen — for the inertness test (each must resolve OFF with no row). */
 export const AUTH_CUTOVER_FLAG_KEYS: readonly AuthCutoverFlagKey[] = Object.freeze(
-  Object.values(AUTH_CUTOVER_FLAGS),
+  Object.values(AUTH_CUTOVER_FLAGS)
 ) as readonly AuthCutoverFlagKey[];

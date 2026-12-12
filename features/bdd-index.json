@@ -8,12 +8,12 @@
     "internal"
   ],
   "totals": {
-    "features": 31,
-    "scenarios": 269,
-    "executable": 35,
+    "features": 32,
+    "scenarios": 275,
+    "executable": 41,
     "pending": 234,
     "byStatus": {
-      "executable": 3,
+      "executable": 4,
       "partial": 4,
       "pending": 24
     }
@@ -298,6 +298,24 @@
       ],
       "audiences": [
         "anonymous",
+        "authenticated",
+        "admin"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/session-binding.feature",
+      "domain": "auth-rebuild",
+      "title": "A session-bound request proves the device key, and is signed out only when positively revoked (PR 05a)",
+      "scenarios": {
+        "total": 6,
+        "executable": 6,
+        "pending": 0
+      },
+      "status": "executable",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
         "authenticated",
         "admin"
       ]
