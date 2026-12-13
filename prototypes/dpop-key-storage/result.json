@@ -1,0 +1,67 @@
+{
+  "spike": "P2 dpop-key-storage",
+  "ran_at": "2026-12-13T14:21:08.061Z",
+  "engines": [
+    {
+      "label": "chromium-desktop",
+      "ok": true,
+      "privateExtractable": false,
+      "roundTripped": true,
+      "publicJwkExported": true,
+      "privatePkcs8Blocked": true,
+      "privateJwkBlocked": true,
+      "verified": true,
+      "tamperRejected": true,
+      "jktSample": "23RpEd6MNIBC…"
+    },
+    {
+      "label": "firefox-desktop",
+      "ok": true,
+      "privateExtractable": false,
+      "roundTripped": true,
+      "publicJwkExported": true,
+      "privatePkcs8Blocked": true,
+      "privateJwkBlocked": true,
+      "verified": true,
+      "tamperRejected": true,
+      "jktSample": "TbjHbddMuVOq…"
+    },
+    {
+      "label": "webkit-desktop",
+      "ok": true,
+      "privateExtractable": false,
+      "roundTripped": true,
+      "publicJwkExported": true,
+      "privatePkcs8Blocked": true,
+      "privateJwkBlocked": true,
+      "verified": true,
+      "tamperRejected": true,
+      "jktSample": "6Q-Vi4LTurhV…"
+    },
+    {
+      "label": "chromium-mobile(Pixel 7)",
+      "ok": true,
+      "privateExtractable": false,
+      "roundTripped": true,
+      "publicJwkExported": true,
+      "privatePkcs8Blocked": true,
+      "privateJwkBlocked": true,
+      "verified": true,
+      "tamperRejected": true,
+      "jktSample": "WL73GeLs72eE…"
+    },
+    {
+      "label": "webkit-mobile(iPhone 14)",
+      "ok": true,
+      "privateExtractable": false,
+      "roundTripped": true,
+      "publicJwkExported": true,
+      "privatePkcs8Blocked": true,
+      "privateJwkBlocked": true,
+      "verified": true,
+      "tamperRejected": true,
+      "jktSample": "1FGs1-jmgl1_…"
+    }
+  ],
+  "all_ok": true
+}
