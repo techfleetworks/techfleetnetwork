@@ -8,14 +8,14 @@
     "internal"
   ],
   "totals": {
-    "features": 32,
-    "scenarios": 308,
-    "executable": 82,
-    "pending": 226,
+    "features": 33,
+    "scenarios": 398,
+    "executable": 169,
+    "pending": 229,
     "byStatus": {
       "executable": 5,
-      "partial": 4,
-      "pending": 23
+      "partial": 7,
+      "pending": 21
     }
   },
   "features": [
@@ -113,18 +113,35 @@
       ]
     },
     {
+      "path": "src/features/auth-rebuild/flows/finish-joining.feature",
+      "domain": "auth-rebuild",
+      "title": "Finish joining for stuck members (D-21 / D-20 / D-26)",
+      "scenarios": {
+        "total": 21,
+        "executable": 14,
+        "pending": 7
+      },
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "admin"
+      ]
+    },
+    {
       "path": "src/features/auth-rebuild/flows/google-oauth.feature",
       "domain": "auth-rebuild",
-      "title": "Google / OAuth sign-in (D-46 / D-12 / D-78 / D-75)",
+      "title": "Google sign-up (D-46 / D-12 / D-18)",
       "scenarios": {
-        "total": 9,
-        "executable": 0,
-        "pending": 9
+        "total": 45,
+        "executable": 35,
+        "pending": 10
       },
-      "status": "pending",
+      "status": "partial",
       "featureTags": [
-        "@auth",
-        "@pending"
+        "@auth"
       ],
       "audiences": [
         "anonymous",
@@ -267,19 +284,19 @@
     {
       "path": "src/features/auth-rebuild/flows/sign-up.feature",
       "domain": "auth-rebuild",
-      "title": "Sign up with email and password (D-45 / D-18 / D-57 / D-24 / D-73)",
+      "title": "Sign up with email and password (D-45 / D-18 / D-57 / D-24 / D-73 / D-81)",
       "scenarios": {
-        "total": 11,
-        "executable": 0,
-        "pending": 11
+        "total": 44,
+        "executable": 38,
+        "pending": 6
       },
-      "status": "pending",
+      "status": "partial",
       "featureTags": [
-        "@auth",
-        "@pending"
+        "@auth"
       ],
       "audiences": [
-        "anonymous"
+        "anonymous",
+        "admin"
       ]
     },
     {

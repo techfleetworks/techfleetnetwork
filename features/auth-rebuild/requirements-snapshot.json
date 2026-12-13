@@ -410,6 +410,418 @@
           "disposition": "owned"
         }
       ]
+    },
+    "2.1": {
+      "name": "Sign up with email and password",
+      "owned": [
+        {
+          "id": "AUTH-BDD-0034",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0057",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0073",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0074",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0079",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0144",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0147",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0149",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0156",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0158",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0159",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0161",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0163",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0164",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0168",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0178",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0357",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0447",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0532",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0548",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0625",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0628",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0015",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0145",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0624",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0626",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0627",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0638",
+          "disposition": "owned"
+        }
+      ]
+    },
+    "2.4": {
+      "name": "Sign up safety checks on the server",
+      "owned": [
+        {
+          "id": "AUTH-BDD-0036",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0075",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0077",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0085",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0660",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0661",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0666",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0104",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0120",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0124",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0131",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0173",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0180",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0184",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0662",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-1186",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-1187",
+          "disposition": "owned"
+        }
+      ]
+    },
+    "2.3": {
+      "name": "Sign up with Google",
+      "owned": [
+        {
+          "id": "AUTH-BDD-0103",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0112",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0113",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0116",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0118",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0123",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0125",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0126",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0127",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0129",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0134",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0138",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0172",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0174",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0179",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0269",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0279",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0282",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0471",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0472",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0473",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0474",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0475",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0476",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0477",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0996",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0999",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-1000",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-1004",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-1005",
+          "disposition": "owned"
+        }
+      ]
+    },
+    "2.5": {
+      "name": "Finish joining for stuck members",
+      "owned": [
+        {
+          "id": "AUTH-BDD-0001",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0002",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0003",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0004",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0006",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0022",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0023",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0024",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0025",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0026",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0027",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0029",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0031",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0033",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0016",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0634",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0635",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0636",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0637",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0639",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0640",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0641",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0032",
+          "disposition": "owned"
+        }
+      ]
     }
   }
 }

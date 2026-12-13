@@ -98,7 +98,10 @@ export const FEATURE_AUDIENCES = {
   // Decision Record (D-1..D-80) + the D-72 value registry.
   "src/features/auth-rebuild/flows/session-lifecycle.feature": ["authenticated", "admin"],
   "src/features/auth-rebuild/flows/sign-in.feature": ["anonymous", "admin"],
-  "src/features/auth-rebuild/flows/sign-up.feature": ["anonymous"],
+  // Sign up (email) — PR 10 makes the sign-up command executable (Feature 2.1 + 2.4 server safety checks).
+  // Anonymous people join; two scenarios are admin-facing (an injected-admin-role attempt, 0085; a repeat
+  // sign-up by an existing admin, 0161). Confirm-leg / sign-in / reset-request / Google scenarios stay @pending.
+  "src/features/auth-rebuild/flows/sign-up.feature": ["anonymous", "admin"],
   "src/features/auth-rebuild/flows/confirm-signup.feature": ["anonymous", "internal"],
   "src/features/auth-rebuild/flows/password-reset-request.feature": ["anonymous"],
   "src/features/auth-rebuild/flows/password-reset-complete.feature": [
@@ -109,7 +112,16 @@ export const FEATURE_AUDIENCES = {
   "src/features/auth-rebuild/flows/recovery-link.feature": ["anonymous"],
   "src/features/auth-rebuild/flows/sign-out.feature": ["authenticated", "admin"],
   "src/features/auth-rebuild/flows/mfa-two-step.feature": ["authenticated", "admin"],
+  // Google sign-up (Feature 2.3 + 2.4 Google-path) — PR 11 makes the Google command executable via the pure
+  // google-decider. Anonymous people join with Google; existing confirmed members sign in (authenticated);
+  // admins appear in the role-protection + observability scenarios. Browser/edge realization scenarios
+  // (0112/0113/1000) + the admin events-view scenarios stay @pending.
   "src/features/auth-rebuild/flows/google-oauth.feature": ["anonymous", "authenticated", "admin"],
+  // Finish joining for stuck members (Feature 2.5) — PR 12 makes the DECIDED member routing (Tasks 1–4)
+  // executable via the pure finish-joining-decider + stuck-accounts. A stuck member is anonymous until they
+  // finish confirming; admins resend confirmation and read the stuck-account health view. The cleanup-job
+  // scenarios (Task 5) stay @pending until the owner decides the bot-cleanup rule (D-21 part C).
+  "src/features/auth-rebuild/flows/finish-joining.feature": ["anonymous", "admin"],
   "src/features/auth-rebuild/flows/enumeration-resistance.feature": ["anonymous", "internal"],
   "supabase/functions/public-class-detail/public-class-detail.feature": [
     "anonymous",
