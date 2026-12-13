@@ -136,6 +136,20 @@ const dpopSchema = z
     path: ["proofMaxAgeMs"],
   });
 
+/**
+ * Consent capture at sign up (D-18, D-45; build-time UX specified by the owner 2026-12-12 as D-81).
+ * `noticeVersion` is the ONE version string stamped on every consent record written with a new account,
+ * so the privacy-notice/terms version a member agreed to is one source (TR-3), never a per-screen literal.
+ * It is build-time per D-18 ("the wording, notice version, and news email box are set at build time");
+ * changing it is a reviewed code change. The marketing opt-in's EmailOctopus API key and list id are
+ * secret/config NAMES (D-4), never stored here — their values stay in Vault / Edge Function config.
+ */
+const consentSchema = z
+  .object({
+    noticeVersion: z.string().min(1),
+  })
+  .strict();
+
 export const authSettingsSchema = z
   .object({
     session: z
@@ -164,6 +178,7 @@ export const authSettingsSchema = z
     code: codeSchema,
     password: passwordSchema,
     email: emailSchema,
+    consent: consentSchema,
     dpop: dpopSchema,
     /** The canonical site address (TR-1). The identity-engine Site URL is set by hand to match. */
     mainAddress: z.string().url(),

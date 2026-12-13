@@ -103,6 +103,14 @@ const decidedAuthSettings: AuthSettings = {
   email: {
     sendRateLimitPerHour: 100,
   },
+  // Sign-up consent capture (D-18 / D-45; owner build-time spec D-81, 2026-12-12). `noticeVersion` is the
+  // ONE privacy-notice/terms version stamped on every consent record written atomically with a new
+  // account — the sign-up command reads THIS, never a literal, so the version a member agreed to is one
+  // source (AUTH-BDD-0036). Build-time per D-18; a change is a reviewed code edit. (The optional marketing
+  // opt-in's EmailOctopus key + list id are secret/config NAMES, D-4 — not here.)
+  consent: {
+    noticeVersion: "2026-12-12",
+  },
   // DPoP proof settings (ADR 20261118 / B1 + DPoP Spec, RFC 9449). Owner-decided values, transcribed from
   // the canonical registry on the "Auth Refactor Use Cases, BDD, and Flow Charts" page (owner set them
   // 2026-11-19, blocker B5 on the Release Plan). INERT until auth_session ramps. The three Realtime/BFF

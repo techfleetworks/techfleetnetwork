@@ -50,3 +50,6 @@ deno.lock
 
 # TypeScript incremental build info (never emitted by the gate, but guard against stray tsc -b runs)
 *.tsbuildinfo
+
+# Smoke-test scratch dirs (auth-warn guard smoke test) - never commit
+.smoke-authwarn-*/
