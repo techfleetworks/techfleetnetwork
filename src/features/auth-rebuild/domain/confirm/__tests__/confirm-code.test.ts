@@ -96,29 +96,41 @@ describe("submitCode — expiry at the edge (injected clock)", () => {
   });
 });
 
-describe("submitCode — the try limit (D-25 decided part; lock behaviour is @pending)", () => {
+describe("submitCode — the try limit (D-25 ruling 2026-12-12 — lock the code, not the member)", () => {
   it("the last allowed wrong try is still checked — AUTH-BDD-0570", () => {
     const s = freshState({ tries: LIMIT - 1 });
     expect(submitCode(s, CODE, T0 + 1000, LEN, LIMIT).outcome).toBe("confirmed");
   });
-  it("at the limit the code is cancelled and never reaches the engine — AUTH-BDD-0571", () => {
+  it("at the limit the code is locked (M-TOO-MANY) and never reaches the engine — AUTH-BDD-0571/0083", () => {
     const s = freshState({ tries: LIMIT });
     const d = submitCode(s, CODE, T0 + 1000, LEN, LIMIT);
     expect(d.outcome).toBe("rejected");
     expect(d.outcome === "rejected" && d.reason).toBe("try_limit_reached");
+    expect(d.outcome === "rejected" && d.message).toBe("M-TOO-MANY"); // the locked-code message (D-25)
     expect(d.event).toBe("code_try_limit_reached");
-    expect(d.sentToEngine).toBe(false);
+    expect(d.sentToEngine).toBe(false); // even the RIGHT code is refused before the engine
   });
-  it("many guesses → no more than try-limit reach the engine — AUTH-BDD-0581", () => {
+  it("many guesses → no more than try-limit reach the engine; over-limit ones show M-TOO-MANY — AUTH-BDD-0581", () => {
     let state = freshState();
     let reachedEngine = 0;
+    let lastMessage: string | null = null;
     for (let i = 0; i < LIMIT + 10; i++) {
       const d = submitCode(state, "9".repeat(LEN), T0 + 100 + i, LEN, LIMIT); // all wrong
       if (d.sentToEngine) reachedEngine++;
+      if (d.outcome === "rejected") lastMessage = d.message;
       state = d.nextState;
     }
     expect(reachedEngine).toBeLessThanOrEqual(LIMIT);
     expect(reachedEngine).toBe(LIMIT);
+    expect(lastMessage).toBe("M-TOO-MANY"); // guesses past the limit are the locked-code message
+  });
+  it("lock the code, NOT the member: a resend after the limit issues a fresh code at once — AUTH-BDD-0083/0572", () => {
+    const s = freshState({ tries: LIMIT, lastSentAt: T0 });
+    // Even with ZERO elapsed time (well inside the resend wait), the locked-code member is NOT blocked.
+    const d = decideResend(s, T0, () => "2".repeat(LEN));
+    expect(d.outcome).toBe("sent");
+    expect(d.nextState.tries).toBe(0); // the fresh code's try count restarts
+    expect(d.nextState.code).toBe("2".repeat(LEN));
   });
 });
 

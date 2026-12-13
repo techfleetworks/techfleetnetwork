@@ -17,7 +17,7 @@
     "D-15": "Alerting/paging is out of the MVP (recording is in scope; the alert sub-part is deferred).",
     "D-66": "No alerting in the MVP; verbose logging + manual admin review now, alerting is a later refactor.",
     "D-70": "KPI registry deferred to the observability refactor; Feature 1.9 is the reason-code list only.",
-    "D-25": "Seven wrong confirmation-code tries cancel the code and lock the flow for one hour, server-side (owner 2026-11-07). The lock BEHAVIOUR + the stranger-lockout sub-question are an open owner decision; AUTH-BDD-0083 is deferred to it."
+    "D-25": "Seven wrong confirmation-code tries lock the CODE (M-TOO-MANY), server-side. The stranger-lockout sub-question was RULED by the owner 2026-12-12: 'lock the code, not the member' — the code is dead but the member can always resend a fresh code immediately (try count reset), bounded only by the resend wait + caps (D-51); no account/flow lockout. AUTH-BDD-0083 is now executable; AUTH-BDD-0571/0581 show M-TOO-MANY on the same over-limit state."
   },
   "flows": {
     "sign-up": "src/features/auth-rebuild/flows/sign-up.feature",
@@ -183,7 +183,7 @@
       "status": "in-progress",
       "title": "Confirm my account",
       "expectedScenarioCount": 41,
-      "note": "Feature 2.2 confirm-email flow (D-11/D-21/D-25/D-37/D-56/D-72). 40 of 41 owned scenarios are executable in the blocking bdd job (src/features/auth-rebuild/flows/confirm-signup.feature). AUTH-BDD-0083 is deferred by DECISION D-25 (the open stranger-lockout sub-question / 1-hour lock vs. immediate resend conflict) — surfaced to the owner, not invented. By rule C the ticket is in-progress, not done: the lock hardening and the inert edge/UI/migration cut over in a later flagged PR."
+      "note": "Feature 2.2 confirm-email flow (D-11/D-21/D-25/D-37/D-56/D-72). All 41 owned scenarios are executable in the blocking bdd job (src/features/auth-rebuild/flows/confirm-signup.feature) — AUTH-BDD-0083 un-deferred by the D-25 ruling (owner 2026-12-12, 'lock the code, not the member'). By rule C the ticket is still in-progress, not done: the inert edge function, React UI, and attempts-table migration cut over in a later flagged PR."
     }
   },
   "scenarios": [
@@ -803,13 +803,11 @@
     {
       "id": "AUTH-BDD-0083",
       "ticket": "2.2",
-      "status": "deferred",
+      "status": "executable",
       "category": "adverse",
       "audience": "member",
-      "title": "Too many wrong codes stop the code",
-      "authorityType": "decision",
-      "authority": "D-25",
-      "note": "Deferred by the OPEN D-25 stranger-lockout sub-question: the 1-hour flow LOCK + 'M-TOO-MANY, ask for a new code after 60 minutes' wording conflicts with the decided AUTH-BDD-0572 (immediate resend after the limit). Surfaced to the owner; un-pend once D-25's sub-question is decided. @pending in src/features/auth-rebuild/flows/confirm-signup.feature."
+      "title": "Too many wrong codes lock the code, not the member",
+      "note": "D-25 RULED (owner 2026-12-12 — 'lock the code, not the member'): the over-limit submit shows M-TOO-MANY and the code is dead, but the member can ALWAYS resend a fresh code immediately (try count reset), bounded only by the resend wait + caps (D-51); no account/flow lockout, so a stranger cannot DoS a member. Now executable as written; AUTH-BDD-0572 (immediate resend) stands; AUTH-BDD-0571/0581 show M-TOO-MANY on the same over-limit state (the decider returns one message per state, so 0083 forces it). confirm-signup.feature."
     },
     {
       "id": "AUTH-BDD-0088",

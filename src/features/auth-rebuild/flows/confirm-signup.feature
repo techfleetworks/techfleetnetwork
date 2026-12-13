@@ -8,17 +8,19 @@
 # resolves to its canonical D-72 value from the ONE settings registry at step time (the resolution
 # convention), so the code length / lifetime / try limit / resend wait can never drift from config.
 #
-# OPEN — surfaced to the owner, NOT invented (D-25 stranger-lockout sub-question): the decided part of
-# D-25 (7 wrong tries cancel the code) is executable. The 1-HOUR FLOW LOCK + the "M-TOO-MANY, ask for a
-# new code after 60 minutes" wording (AUTH-BDD-0083) is NOT built — it directly conflicts with the
-# decided AUTH-BDD-0572 (a resend after the limit issues a new code immediately, try count reset). Which
-# wins is the open stranger-lockout question (a hard lock blocks brute force but lets a stranger DoS a
-# member; immediate resend protects the member but weakens the lock). 0083 stays @pending:D-25.
+# D-25 RULED (owner, 2026-12-12 — "lock the code, not the member"): seven wrong tries LOCK the code
+# (M-TOO-MANY, the code can no longer be submitted), but never the member — a resend always issues a
+# fresh code immediately (try count reset), bounded only by the resend wait + per-address caps (D-51).
+# No account/flow-level lockout, so a stranger who knows a member's email can never deny them service.
+# AUTH-BDD-0083 is executable under this; AUTH-BDD-0572 (immediate resend after the limit) stands as the
+# decided member-resend behaviour; AUTH-BDD-0571/0581 show M-TOO-MANY on the over-limit submit (the one
+# message the locked-code state has — the decider returns one message per state, so 0083 forces it).
 @auth
 Feature: Confirm sign-up (Feature 2.2 — D-11 / D-21 / D-25 / D-37 / D-56 / D-72)
   A new member confirms by typing the newest code (at any length the settings allow) or by clicking the
-  link on a page that only acts when they click. A resend has a clear wait. Seven wrong tries cancel the
-  code. Already-confirmed members are sent to login. One code confirms once.
+  link on a page that only acts when they click. A resend has a clear wait. Seven wrong tries lock the
+  code (not the member — a fresh code is always one request away). Already-confirmed members are sent to
+  login. One code confirms once.
 
   # ---- Use case: Resolving the Users Who Were Previously Unconfirmed (Who Got Stuck) (5) ------------
 
@@ -185,17 +187,17 @@ Feature: Confirm sign-up (Feature 2.2 — D-11 / D-21 / D-25 / D-37 / D-56 / D-7
     Then my account is confirmed
     And no code was made for my account except by my own sign up or my own "Send me a new code" press
 
-  @audience:member @usecase:signup-email @category:adverse @quality:security @severity:high @pending @id:AUTH-BDD-0083
-  Scenario: Too many wrong codes stop the code (AUTH-BDD-0083)
-    # @pending:D-25 — the 1-hour flow LOCK + "M-TOO-MANY, ask again after 60 minutes" wording is the
-    # open stranger-lockout sub-question and conflicts with the decided AUTH-BDD-0572 (immediate resend
-    # after the limit). Surfaced to the owner; un-pend once D-25's sub-question is decided.
+  @audience:member @usecase:signup-email @category:adverse @quality:security @severity:high @id:AUTH-BDD-0083
+  Scenario: Too many wrong codes lock the code, not the member (AUTH-BDD-0083)
+    # D-25 RULED (owner, 2026-12-12 — "lock the code, not the member"): the over-limit submit shows
+    # M-TOO-MANY and the code is dead, but the member is never locked out — a fresh code is one request
+    # away (immediate, bounded only by the resend wait + caps). This is why 0572 (immediate resend) stands.
     As a member who is joining
     Given I typed a wrong code {code_try_limit} times
     When I type the right code
     Then I see M-TOO-MANY
     And the code no longer works
-    And I can ask for a new code after {n} minutes
+    And I can ask for a new code right away
 
   @audience:member @usecase:signup-email @category:concurrency @quality:reliability @severity:medium @id:AUTH-BDD-0088
   Scenario: I press Send me a new code in two tabs at once (AUTH-BDD-0088)
@@ -300,7 +302,7 @@ Feature: Confirm sign-up (Feature 2.2 — D-11 / D-21 / D-25 / D-37 / D-56 / D-7
     As a member whose account is being guessed
     Given {code_try_limit} wrong codes were typed for my newest code
     When the right code is typed
-    Then I see M-CODE-FAIL
+    Then I see M-TOO-MANY
     And the code is not sent to the identity engine
     And the code is cancelled
     And a failure event with reason "code_try_limit_reached" is recorded with the request id
@@ -335,7 +337,7 @@ Feature: Confirm sign-up (Feature 2.2 — D-11 / D-21 / D-25 / D-37 / D-56 / D-7
     Given someone sends {code_try_limit} plus 10 code guesses for my email at the same moment
     When the Auth service checks them
     Then no more than {code_try_limit} guesses reach the identity engine
-    And every other guess gets M-CODE-FAIL
+    And every other guess gets M-TOO-MANY
 
   @audience:member @usecase:brute-force @category:empty-overflow @quality:functional @severity:low @id:AUTH-BDD-0586
   Scenario: An empty code is not counted (AUTH-BDD-0586)

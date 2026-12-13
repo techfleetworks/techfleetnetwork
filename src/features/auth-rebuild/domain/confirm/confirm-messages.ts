@@ -29,7 +29,7 @@ export const CONFIRM_MESSAGES = [
   "M-CHECK-EMAIL", // a code was (re)sent; check your email
   "M-CODE-FAIL", // the code was wrong, expired, already used, too long, or the code is cancelled
   "M-WAIT", // a resend was asked for inside the wait window
-  "M-TOO-MANY", // the try limit was hit and the flow is locked (D-25 — @pending behaviour)
+  "M-TOO-MANY", // the try limit locked THIS code; a fresh code can be asked for right away (D-25 ruling 2026-12-12)
   "M-SEND-DOWN", // the confirmation email could not be sent (D-73 synchronous send failed)
   "M-TIMEOUT", // a dependency did not answer in time
 ] as const;
@@ -40,7 +40,7 @@ export const CONFIRM_MESSAGE_TEXT: Readonly<Record<ConfirmMessage, string>> = Ob
   "M-CHECK-EMAIL": "Check your email for the confirmation code.",
   "M-CODE-FAIL": "That code did not work. Enter the newest code, or ask for a new one.",
   "M-WAIT": "Please wait a few seconds before asking for another code.",
-  "M-TOO-MANY": "Too many tries. This code is locked for a little while — ask for a new one later.",
+  "M-TOO-MANY": "Too many tries, so this code is locked. Ask for a new one to keep going.",
   "M-SEND-DOWN": "We could not send your email just now. Please try again in a moment.",
   "M-TIMEOUT": "That took too long. Please try again.",
 });
