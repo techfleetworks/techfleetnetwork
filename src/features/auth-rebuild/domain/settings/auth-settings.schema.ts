@@ -56,6 +56,25 @@ const codeSchema = z
     length: z.number().int().min(6).max(10),
     /** OTP lifetime in minutes (owner 2026-12-09: 60). AUTH-BDD-0935/0937 require 0 to red. */
     lifetimeMinutes: z.number().int().positive(),
+    /**
+     * Wrong confirmation-code attempts allowed before the code is cancelled and its flow locks
+     * (D-25, canonical registry `code_try_limit` = 7). The [1, 20] bound is a CI sanity range: a 0
+     * must red (a zero limit would lock on the first keystroke; AUTH-BDD-0570/0571 need the limit
+     * to admit a last-allowed try). Feature 2.2 reads THIS value, never a literal 7.
+     */
+    tryLimit: z.number().int().min(1).max(20),
+    /**
+     * Minimum wait, in seconds, between resend emails to one address (D-72 `resend_wait_seconds`
+     * = 60). AUTH-BDD-0068/0692/0693 compute "minus one second" / "plus one second" from this.
+     */
+    resendWaitSeconds: z.number().int().positive(),
+    /**
+     * How long the code and its confirm flow stay locked after `tryLimit` wrong tries (D-25: one
+     * hour). The VALUE is decided and pinned as config-as-code; the lock BEHAVIOUR it feeds (and
+     * the open stranger-lockout sub-question) is not built in Feature 2.2 — AUTH-BDD-0083 stays
+     * @pending:D-25. Pinned here so the later hardening slice reads it, never a literal.
+     */
+    lockoutMinutes: z.number().int().positive(),
   })
   .strict();
 

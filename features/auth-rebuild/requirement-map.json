@@ -16,7 +16,8 @@
   "decisionsUsed": {
     "D-15": "Alerting/paging is out of the MVP (recording is in scope; the alert sub-part is deferred).",
     "D-66": "No alerting in the MVP; verbose logging + manual admin review now, alerting is a later refactor.",
-    "D-70": "KPI registry deferred to the observability refactor; Feature 1.9 is the reason-code list only."
+    "D-70": "KPI registry deferred to the observability refactor; Feature 1.9 is the reason-code list only.",
+    "D-25": "Seven wrong confirmation-code tries cancel the code and lock the flow for one hour, server-side (owner 2026-11-07). The lock BEHAVIOUR + the stranger-lockout sub-question are an open owner decision; AUTH-BDD-0083 is deferred to it."
   },
   "flows": {
     "sign-up": "src/features/auth-rebuild/flows/sign-up.feature",
@@ -177,6 +178,12 @@
       "expectedScenarioCount": 33,
       "foundationDelivered": "PR 02 (#544): the FOUNDATION — the typed/closed/no-raw-PII event contract and server-owned correlation id (4 executable BDD scenarios), the dedicated auth_activity_log store with admin-only RLS, server-side email hashing, outcome clamp and a 90-day prune (proven by supabase/tests/auth_activity_log_test.sql), all through the one record_event write path. The 33 enumerated per-flow/admin scenarios below are NOT yet executable; they land with their flows (PRs 2.x/3.x) and the security/admin slices, each forced executable by this gate when its owner lands.",
       "correction": "The backlog ticket previously read 'Done' with AC#2 '31 of 33 scenarios pass now'. That predates the owner's two-PR rollout (D-52) and D-5 build order, under which per-flow emission lands with each flow. Reconciled to 'in-progress' here and in the backlog; see ADR 20261207-auth-requirement-traceability."
+    },
+    "2.2": {
+      "status": "in-progress",
+      "title": "Confirm my account",
+      "expectedScenarioCount": 41,
+      "note": "Feature 2.2 confirm-email flow (D-11/D-21/D-25/D-37/D-56/D-72). 40 of 41 owned scenarios are executable in the blocking bdd job (src/features/auth-rebuild/flows/confirm-signup.feature). AUTH-BDD-0083 is deferred by DECISION D-25 (the open stranger-lockout sub-question / 1-hour lock vs. immediate resend conflict) — surfaced to the owner, not invented. By rule C the ticket is in-progress, not done: the lock hardening and the inert edge/UI/migration cut over in a later flagged PR."
     }
   },
   "scenarios": [
@@ -639,6 +646,377 @@
       "audience": "admin",
       "title": "Attempts older than 7 days are still found inside the retention period",
       "partialProof": "Same store; admin lookup lands with Feature 1.5."
+    },
+    {
+      "id": "AUTH-BDD-0007",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I confirm on a different device than the one I signed up on",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0011",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I use the new code just before it expires",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0012",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I ask for a new code at the end of the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0014",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type a code from an old email from the old system",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0018",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I press Send me a new code in two tabs",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0035",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I confirm with the button in my email",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0041",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "An email safety scanner opens my confirm link first",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0042",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I open the confirm link on a different device",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0062",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "The code length comes from one setting",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0063",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code one digit short is not sent",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0064",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A pasted code that is too long is not cut",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0067",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "The code at the edge of its lifetime",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0068",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "Asking for a new code at the edge of the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0070",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type a wrong code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0071",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type a code from an older email",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0072",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type an expired code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0082",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "No background job ever replaces my code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0083",
+      "ticket": "2.2",
+      "status": "deferred",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Too many wrong codes stop the code",
+      "authorityType": "decision",
+      "authority": "D-25",
+      "note": "Deferred by the OPEN D-25 stranger-lockout sub-question: the 1-hour flow LOCK + 'M-TOO-MANY, ask for a new code after 60 minutes' wording conflicts with the decided AUTH-BDD-0572 (immediate resend after the limit). Surfaced to the owner; un-pend once D-25's sub-question is decided. @pending in src/features/auth-rebuild/flows/confirm-signup.feature."
+    },
+    {
+      "id": "AUTH-BDD-0088",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I press Send me a new code in two tabs at once",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0095",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "I press Confirm with an empty code box",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0527",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "One code used once confirms the account",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0528",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "The same confirmation code is sent twice at once",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0529",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A script fires 50 copies of one code at once",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0536",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A resend finishes before a confirm with the old code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0537",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A confirm finishes before a resend",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0540",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code is refused once the server clock passes its expiry",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0568",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I type the right code on my first try",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0569",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I type a wrong code once and then the right code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0570",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "My last allowed wrong try is still checked",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0571",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code stops working after the try limit",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0572",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I ask for a new code after my code was cancelled",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0573",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code works one second before it expires",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0574",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code fails one second after it expires",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0581",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Many guesses for one code at the same moment",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0586",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "An empty code is not counted",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0587",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "A code longer than the code length counts as a wrong try",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0691",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I ask for a new code and get it",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0692",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I ask again before the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0693",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I ask again right after the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0702",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Twenty requests at once for one email",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0945",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "Members get codes that fit the code box",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
     }
   ]
 }

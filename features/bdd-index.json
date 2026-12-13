@@ -9,13 +9,13 @@
   ],
   "totals": {
     "features": 32,
-    "scenarios": 275,
-    "executable": 41,
-    "pending": 234,
+    "scenarios": 308,
+    "executable": 81,
+    "pending": 227,
     "byStatus": {
       "executable": 4,
-      "partial": 4,
-      "pending": 24
+      "partial": 5,
+      "pending": 23
     }
   },
   "features": [
@@ -78,16 +78,15 @@
     {
       "path": "src/features/auth-rebuild/flows/confirm-signup.feature",
       "domain": "auth-rebuild",
-      "title": "Confirm sign-up (D-37 / D-25 / D-11 / D-72)",
+      "title": "Confirm sign-up (Feature 2.2 — D-11 / D-21 / D-25 / D-37 / D-56 / D-72)",
       "scenarios": {
-        "total": 8,
-        "executable": 0,
-        "pending": 8
+        "total": 41,
+        "executable": 40,
+        "pending": 1
       },
-      "status": "pending",
+      "status": "partial",
       "featureTags": [
-        "@auth",
-        "@pending"
+        "@auth"
       ],
       "audiences": [
         "anonymous",

@@ -77,6 +77,15 @@ const decidedAuthSettings: AuthSettings = {
   code: {
     length: 8,
     lifetimeMinutes: 60,
+    // D-25 (owner 2026-11-07) + D-72 canonical registry: 7 wrong tries cancel the code; resend
+    // waits 60 s between emails to one address; the flow then locks for one hour. Feature 2.2's
+    // confirm decider reads THESE, never a literal, so the 8-vs-6 drift class (HB-3) cannot recur
+    // for the limit/wait either. (D-72 homes code_try_limit/resend_wait in the 1.11 limits feature;
+    // 1.11 is unbuilt, so they live in this one settings home now and move when 1.11 lands — ADR
+    // 20261212-auth-rebuild-confirm records that deviation-with-reason.)
+    tryLimit: 7,
+    resendWaitSeconds: 60,
+    lockoutMinutes: 60,
   },
   // Password policy (owner 2026-11-07): 12+ chars, four kinds, leaked-password check on, 72-byte cap.
   // The server must never accept a weaker password than the UI shows.
@@ -121,3 +130,13 @@ const decidedAuthSettings: AuthSettings = {
 export const AUTH_SETTINGS: DeepReadonly<AuthSettings> = deepFreeze(
   authSettingsSchema.parse(decidedAuthSettings)
 );
+
+/**
+ * Confirmation-code durations in MILLISECONDS, derived here (a settings file, the one home allowed
+ * to hold a `*Ms` constant / `* 1000` conversion) from the decided minute/second values above. The
+ * confirm decider (Feature 2.2) imports THESE instead of multiplying out a literal, so the
+ * single-source guard stays satisfied and no flow file hardcodes a duration.
+ */
+export const CONFIRM_CODE_LIFETIME_MS: number = AUTH_SETTINGS.code.lifetimeMinutes * MINUTE_MS;
+export const CONFIRM_RESEND_WAIT_MS: number = AUTH_SETTINGS.code.resendWaitSeconds * SECOND_MS;
+export const CONFIRM_LOCKOUT_MS: number = AUTH_SETTINGS.code.lockoutMinutes * MINUTE_MS;
