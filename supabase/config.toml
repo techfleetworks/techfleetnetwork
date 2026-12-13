@@ -359,4 +359,7 @@ project_id = "pzvqxdgoztbfikfuifix"
   [functions.eo-contact-status]
     verify_jwt = true
   [functions.auth-session]
-    verify_jwt = true
+    # The BFF does its OWN auth (opaque __Host- reference + DPoP proof), not the platform GoTrue JWT —
+    # the browser holds no bearer token (D-43/ADR 20261118). So the platform JWT gate is OFF and the
+    # function authenticates every request itself. Inert until the auth_session cutover flag ramps.
+    verify_jwt = false
