@@ -51,7 +51,7 @@ no audience mapping fails `check-bdd-runner`):
 | ---------- | ------------ | -------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
 | partial    | 4 / 7        | auth-rebuild         | [activity-log](../src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature)    | anonymous, authenticated, admin |
 | executable | 3 / 3        | auth-rebuild         | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature)         | authenticated, admin            |
-| partial    | 40 / 41      | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                   | anonymous, internal             |
+| executable | 41 / 41      | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                   | anonymous, internal             |
 | pending    | 0 / 9        | auth-rebuild         | [enumeration-resistance](../src/features/auth-rebuild/flows/enumeration-resistance.feature)   | anonymous, internal             |
 | pending    | 0 / 9        | auth-rebuild         | [google-oauth](../src/features/auth-rebuild/flows/google-oauth.feature)                       | anonymous, authenticated, admin |
 | pending    | 0 / 10       | auth-rebuild         | [mfa-two-step](../src/features/auth-rebuild/flows/mfa-two-step.feature)                       | authenticated, admin            |

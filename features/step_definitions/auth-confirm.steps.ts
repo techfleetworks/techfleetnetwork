@@ -51,6 +51,7 @@ interface ConfirmWorld extends World {
     emailsSent: number; // NEW-code emails only
     alreadyConfirmedEmail: boolean;
     reachedEngine: number; // submits that reached the identity engine
+    lastSentToEngine?: boolean; // whether the MOST RECENT submit reached the engine (0571/0587)
     confirms: number; // successful confirms (concurrency counting)
     rejects: number; // M-CODE-FAIL rejects (concurrency counting)
     codeMadeBy: string[]; // provenance of every code made (must be only signup / resend)
@@ -127,6 +128,7 @@ function doSubmit(self: ConfirmWorld, raw: string) {
   const d: SubmitDecision = submitCode(c.state, raw, c.now, LEN);
   c.state = d.nextState;
   c.codeBoxInput = checkCodeInput(raw, LEN);
+  c.lastSentToEngine = d.sentToEngine;
   if (d.sentToEngine) c.reachedEngine += 1;
   if (d.outcome === "confirmed") {
     c.confirmed = true;
@@ -305,6 +307,11 @@ Given("my code was cancelled after the try limit", function (this: ConfirmWorld)
   const c = w(this);
   for (let i = 0; i < LIMIT; i++) doSubmit(this, WRONG);
   assert.equal(c.state.tries, LIMIT); // the code is now cancelled (at the limit)
+});
+Given(/^I typed a wrong code \{code_try_limit\} times$/, function (this: ConfirmWorld) {
+  const c = w(this);
+  for (let i = 0; i < LIMIT; i++) doSubmit(this, WRONG);
+  assert.equal(c.state.tries, LIMIT); // the code is now locked (D-25 — AUTH-BDD-0083)
 });
 Given(
   /^my newest code is (.+) old (minus|plus) one second$/,
@@ -682,11 +689,30 @@ Then(
   }
 );
 Then("the code is not sent to the identity engine", function (this: ConfirmWorld) {
-  // the last submit must not have reached the engine (over-limit / overflow)
-  assert.equal(w(this).lastMessage, "M-CODE-FAIL");
+  // Assert the engine-reach FACT, not a message: the over-limit refusal (0571) now shows M-TOO-MANY
+  // while the overflow refusal (0587) shows M-CODE-FAIL, yet both share "never reached the engine".
+  assert.equal(w(this).lastSentToEngine, false);
 });
 Then("the code is cancelled", function (this: ConfirmWorld) {
   assert.ok(w(this).state.tries >= LIMIT);
+});
+Then("I see M-TOO-MANY", function (this: ConfirmWorld) {
+  assert.equal(w(this).lastMessage, "M-TOO-MANY");
+});
+Then("the code no longer works", function (this: ConfirmWorld) {
+  // the locked code is dead: the right code is still refused and never reaches the engine (D-25)
+  const c = w(this);
+  assert.equal(c.confirmed, false);
+  const d = submitCode(c.state, c.state.code, c.now, LEN);
+  assert.equal(d.outcome, "rejected");
+  assert.equal(d.sentToEngine, false);
+});
+Then("I can ask for a new code right away", function (this: ConfirmWorld) {
+  // "lock the code, NOT the member": a resend right now issues a fresh code, never blocked by the lock.
+  const c = w(this);
+  const d = decideResend(c.state, c.now, () => "2".repeat(LEN));
+  assert.equal(d.outcome, "sent");
+  assert.equal(d.nextState.tries, 0); // the fresh code's try count restarts
 });
 Then("I see M-CHECK-EMAIL", function (this: ConfirmWorld) {
   assert.equal(w(this).lastMessage, "M-CHECK-EMAIL");
@@ -703,9 +729,10 @@ Then(
     assert.ok(w(this).reachedEngine <= resolveCount(expr));
   }
 );
-Then("every other guess gets M-CODE-FAIL", function (this: ConfirmWorld) {
+Then("every other guess gets M-TOO-MANY", function (this: ConfirmWorld) {
+  // the guesses beyond the limit are refused before the engine with the locked-code message (D-25)
   assert.ok(w(this).rejects >= 1);
-  assert.equal(w(this).lastMessage, "M-CODE-FAIL");
+  assert.equal(w(this).lastMessage, "M-TOO-MANY");
 });
 Then("nothing is sent to the identity engine", function (this: ConfirmWorld) {
   assert.equal(w(this).reachedEngine, 0);

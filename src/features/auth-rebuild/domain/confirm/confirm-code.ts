@@ -76,7 +76,7 @@ export type SubmitDecision =
     }
   | {
       outcome: "rejected";
-      message: ConfirmMessage; // M-CODE-FAIL (and M-TOO-MANY once the lock lands — see D-25)
+      message: ConfirmMessage; // M-CODE-FAIL, or M-TOO-MANY once the try limit locks the code (D-25)
       event: ConfirmEvent;
       reason: RejectReason;
       nextState: ConfirmCodeState;
@@ -101,13 +101,14 @@ export type RejectReason =
  * lock. Order matters and is security-first:
  *   1. empty / incomplete  → refuse, DO NOT count, DO NOT reach the engine (0586/0095).
  *   2. already consumed     → refuse single-use (0528/0529/0537) — one code confirms once.
- *   3. over the try limit    → refuse before the engine, code is cancelled (0571/0581) [D-25 executable part].
+ *   3. over the try limit    → refuse before the engine, the code is LOCKED → M-TOO-MANY (0083/0571/0581).
  *   4. overflow (too long)   → refuse before the engine, count as ONE wrong try (0064/0587).
  *   5. expired               → refuse (0072/0574/0540); not counted as a guess.
  *   6. wrong code            → refuse, count one wrong try (0070/0569).
  *   7. correct code          → confirm + consume (0527/0568/0570).
- * The 1-hour LOCK + M-TOO-MANY wording (0083) is NOT decided here — it is @pending:D-25 (the open
- * stranger-lockout sub-question). At the limit we cancel the code (the decided 0571/0572 behaviour).
+ * D-25 ruling (2026-12-12 — "lock the code, not the member"): the try limit locks the CODE (M-TOO-MANY,
+ * even for the right code — the decider refuses before the engine, so it cannot reveal correctness), but
+ * never the member: a resend always issues a fresh code (decideResend, tries reset) — 0083/0572.
  */
 export function submitCode(
   state: ConfirmCodeState,
@@ -135,12 +136,14 @@ export function submitCode(
     );
   }
 
-  // 3. Over the try limit: the code is cancelled; the submit never reaches the engine.
+  // 3. Over the try limit: the CODE is locked (M-TOO-MANY); the submit never reaches the engine. The
+  // member is NOT locked out — a resend always issues a fresh code (see decideResend). D-25 ruling
+  // 2026-12-12: "lock the code, not the member". M-TOO-MANY maps to the existing account_locked reason.
   if (state.tries >= tryLimit) {
     return reject(
       state,
       "try_limit_reached",
-      "M-CODE-FAIL",
+      "M-TOO-MANY",
       "code_try_limit_reached",
       false,
       state.tries
@@ -252,10 +255,11 @@ export function decideResend(
   if (state.consumed) {
     return { outcome: "already_confirmed", message: "M-CHECK-EMAIL", nextState: state };
   }
-  // A code that was CANCELLED by the try limit lets the member resend immediately — the wait window
-  // guards against email flooding, not against a member recovering a dead code (AUTH-BDD-0572). (The
-  // alternative — a 1-hour lock that blocks even this resend, AUTH-BDD-0083 — is the open D-25
-  // stranger-lockout sub-question and is NOT built; 0083 stays @pending.)
+  // A code LOCKED by the try limit lets the member resend immediately — the wait window guards against
+  // email flooding, not against a member recovering a locked code (AUTH-BDD-0572). D-25 ruling
+  // 2026-12-12 ("lock the code, not the member"): the lock is on the code, never the member, so a
+  // stranger can never deny service by burning a member's tries; the resend is bounded only by this
+  // wait + the per-address caps (D-51), never by the lock. AUTH-BDD-0083 is executable under this.
   const cancelled = state.tries >= tryLimit;
   const elapsed = now - state.lastSentAt;
   if (!cancelled && elapsed < waitMs) {
