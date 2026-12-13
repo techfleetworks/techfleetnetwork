@@ -164,3 +164,16 @@ export function validateDpopClaims(
   if (claims.jkt !== ctx.boundJkt) return err("dpop_key_mismatch");
   return ok({ jti: claims.jti });
 }
+
+// --- Reference cookie (mirror of domain/session/reference-cookie.ts) ---------------------------------
+export const REFERENCE_COOKIE_NAME = "__Host-tfn_session";
+const REQUIRED_COOKIE_ATTRS = "Path=/; Secure; HttpOnly; SameSite=Strict";
+
+export function buildReferenceCookie(reference: string, maxAgeSeconds: number): string {
+  const maxAge = Math.max(0, Math.floor(maxAgeSeconds));
+  return `${REFERENCE_COOKIE_NAME}=${reference}; ${REQUIRED_COOKIE_ATTRS}; Max-Age=${maxAge}`;
+}
+
+export function clearReferenceCookie(): string {
+  return `${REFERENCE_COOKIE_NAME}=; ${REQUIRED_COOKIE_ATTRS}; Max-Age=0`;
+}

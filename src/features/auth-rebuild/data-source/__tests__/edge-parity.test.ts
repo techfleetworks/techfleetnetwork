@@ -29,6 +29,13 @@ import {
   type DpopProofClaims,
   type DpopVerifyContext,
 } from "../../domain/dpop/dpop-proof";
+import {
+  buildReferenceCookie,
+  clearReferenceCookie,
+  REFERENCE_COOKIE_NAME,
+} from "../../domain/session/reference-cookie";
+import { verifySession } from "../../service/verify-session.command";
+import { verifySessionEdge } from "../../../../../supabase/functions/auth-session/session-verify";
 
 describe("edge parity: settings mirror equals the registry (single source)", () => {
   it("DPoP settings match AUTH_SETTINGS.dpop", () => {
@@ -190,6 +197,140 @@ describe("edge parity: validateDpopClaims matches the domain across a battery", 
       expect(b.ok).toBe(a.ok);
       if (a.ok && b.ok) expect(b.value).toEqual(a.value);
       if (!a.ok && !b.ok) expect(b.error).toBe(a.error);
+    }
+  });
+});
+
+describe("edge parity: the reference cookie builder matches the domain", () => {
+  it("name and attributes agree", () => {
+    expect(edge.REFERENCE_COOKIE_NAME).toBe(REFERENCE_COOKIE_NAME);
+    expect(edge.buildReferenceCookie("ref-123", 3600)).toBe(buildReferenceCookie("ref-123", 3600));
+    expect(edge.buildReferenceCookie("ref-123", -5)).toBe(buildReferenceCookie("ref-123", -5));
+    expect(edge.clearReferenceCookie()).toBe(clearReferenceCookie());
+  });
+  it("the built cookie has the load-bearing __Host- attributes and no Domain", () => {
+    const cookie = edge.buildReferenceCookie("ref-xyz", 3600);
+    expect(cookie.startsWith("__Host-")).toBe(true);
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("Secure");
+    expect(cookie).toContain("SameSite=Strict");
+    expect(cookie).toContain("Path=/");
+    expect(cookie).not.toMatch(/Domain=/i);
+  });
+});
+
+describe("edge parity: verifySessionEdge matches the domain verifySession (the 4 @security scenarios hold at edge level)", () => {
+  const NOW = 1_000_000_000;
+  const URL = "https://www.techfleet.network/functions/v1/auth-session";
+  const LOOKUP = "11111111-1111-1111-1111-111111111111";
+  const SECRET = "c2VjcmV0c2VjcmV0c2VjcmV0"; // valid base64url, >= 22 chars
+
+  function validClaims(): DpopProofClaims {
+    return {
+      typ: "dpop+jwt",
+      alg: "ES256",
+      jkt: "jkt-1",
+      htm: "POST",
+      htu: URL,
+      iat: NOW / 1000,
+      jti: "jti-1",
+      nonce: "nonce-1",
+    };
+  }
+  function activeSession(over: Record<string, unknown> = {}) {
+    return {
+      lookupId: LOOKUP,
+      secretSha256: SECRET, // the fake hashSecret is identity, so this matches the presented secret
+      boundJkt: "jkt-1",
+      userId: "u-7",
+      audience: "member" as const,
+      issuedAtMs: NOW - 1000,
+      idleExpiresAtMs: NOW + 60_000,
+      absoluteExpiresAtMs: NOW + 120_000,
+      revokedAtMs: null as number | null,
+      ...over,
+    };
+  }
+
+  type Scn = {
+    label: string;
+    lookup?:
+      | { kind: "found"; session: ReturnType<typeof activeSession> }
+      | { kind: "not_found" }
+      | { kind: "unavailable" };
+    jti?: "new" | "replay" | "unavailable";
+    claims?: DpopProofClaims | null;
+    input?: Record<string, unknown>;
+  };
+
+  const scenarios: Scn[] = [
+    { label: "happy path → active" },
+    {
+      label: "device-key mismatch → dpop_key_mismatch",
+      claims: { ...validClaims(), jkt: "other-jkt" },
+    },
+    { label: "replayed proof → dpop_replay", jti: "replay" },
+    {
+      label: "missing nonce when required → dpop_nonce_required",
+      claims: { ...validClaims(), nonce: undefined },
+    },
+    {
+      label: "positively revoked → session_revoked",
+      lookup: { kind: "found", session: activeSession({ revokedAtMs: NOW - 10 }) },
+    },
+    {
+      label: "expired → session_expired",
+      lookup: { kind: "found", session: activeSession({ idleExpiresAtMs: NOW - 1 }) },
+    },
+    { label: "store unavailable → cannot_verify", lookup: { kind: "unavailable" } },
+    { label: "replay cache unavailable → cannot_verify", jti: "unavailable" },
+    { label: "unknown reference (malformed) → session_unknown", input: { reference: "garbage" } },
+    { label: "no such row → session_unknown", lookup: { kind: "not_found" } },
+    {
+      label: "bad secret → session_unknown",
+      lookup: { kind: "found", session: activeSession({ secretSha256: "mismatch" }) },
+    },
+    { label: "no proof → dpop_invalid_proof", input: { proof: null } },
+    { label: "undecodable proof → dpop_invalid_proof", claims: null },
+  ];
+
+  function build(s: Scn) {
+    const lookup = s.lookup ?? { kind: "found" as const, session: activeSession() };
+    const claims = s.claims === undefined ? validClaims() : s.claims;
+    const deps = {
+      store: {
+        findByLookupId: async () => lookup,
+        recordJtiIfNew: async () => s.jti ?? "new",
+        touchIdle: async () => {},
+      },
+      dpop: {
+        decodeAndVerify: async () => claims,
+        hashSecret: async (secret: string) => secret, // identity: secretSha256 compares to the raw secret
+      },
+      nowMs: () => NOW,
+      clockSkewMs: 60_000,
+      proofMaxAgeMs: 300_000,
+    };
+    const input = {
+      reference: `${LOOKUP}.${SECRET}`,
+      proof: "header.payload.signature",
+      method: "POST",
+      url: URL,
+      requireNonce: true,
+      expectedNonce: "nonce-1",
+      ...s.input,
+    };
+    return { deps, input };
+  }
+
+  it("agrees on the Result for every scenario", async () => {
+    for (const s of scenarios) {
+      const { deps, input } = build(s);
+      const a = await verifySession(deps, input);
+      const b = await verifySessionEdge(deps, input);
+      expect(b.ok, s.label).toBe(a.ok);
+      if (a.ok && b.ok) expect(b.value, s.label).toEqual(a.value);
+      if (!a.ok && !b.ok) expect(b.error, s.label).toEqual(a.error);
     }
   });
 });
