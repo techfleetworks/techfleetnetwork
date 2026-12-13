@@ -150,6 +150,22 @@ const consentSchema = z
   })
   .strict();
 
+/**
+ * Google / OAuth sign-in settings (Feature 2.3; D-46, owner 2026-11-08 — server-side PKCE). The ONE place
+ * the Google sign-up path reads its tunables, never a literal, so the freshness boundary the CSRF scenarios
+ * pin (AUTH-BDD-0474/0475) is one source. `attemptLifetimeMinutes` is how long a started sign-in attempt
+ * (its browser-bound state + server-held PKCE verifier) stays usable on return; a return after it is refused
+ * (M-LINK-INVALID / oauth_attempt_expired). The [1, 60] bound is a CI sanity range (a 0 would expire every
+ * attempt instantly). VALUE pending owner confirmation — the EXISTENCE of a bounded, browser-bound window is
+ * decided (D-46); the exact minutes is a tunable flagged in ADR 20261213-auth-rebuild-signup-google as an
+ * open config item. Pinned here (not a literal) so the realization slice reads it and a later change is one edit.
+ */
+const oauthSchema = z
+  .object({
+    attemptLifetimeMinutes: z.number().int().min(1).max(60),
+  })
+  .strict();
+
 export const authSettingsSchema = z
   .object({
     session: z
@@ -179,6 +195,7 @@ export const authSettingsSchema = z
     password: passwordSchema,
     email: emailSchema,
     consent: consentSchema,
+    oauth: oauthSchema,
     dpop: dpopSchema,
     /** The canonical site address (TR-1). The identity-engine Site URL is set by hand to match. */
     mainAddress: z.string().url(),

@@ -53,7 +53,7 @@ no audience mapping fails `check-bdd-runner`):
 | executable | 3 / 3        | auth-rebuild         | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature)         | authenticated, admin            |
 | executable | 41 / 41      | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                   | anonymous, internal             |
 | pending    | 0 / 9        | auth-rebuild         | [enumeration-resistance](../src/features/auth-rebuild/flows/enumeration-resistance.feature)   | anonymous, internal             |
-| pending    | 0 / 9        | auth-rebuild         | [google-oauth](../src/features/auth-rebuild/flows/google-oauth.feature)                       | anonymous, authenticated, admin |
+| partial    | 35 / 45      | auth-rebuild         | [google-oauth](../src/features/auth-rebuild/flows/google-oauth.feature)                       | anonymous, authenticated, admin |
 | pending    | 0 / 10       | auth-rebuild         | [mfa-two-step](../src/features/auth-rebuild/flows/mfa-two-step.feature)                       | authenticated, admin            |
 | pending    | 0 / 8        | auth-rebuild         | [password-reset-complete](../src/features/auth-rebuild/flows/password-reset-complete.feature) | anonymous, authenticated, admin |
 | pending    | 0 / 8        | auth-rebuild         | [password-reset-request](../src/features/auth-rebuild/flows/password-reset-request.feature)   | anonymous                       |

@@ -101,12 +101,19 @@ export const ALLOWED_SIGNUP_FIELDS = Object.freeze([
 /**
  * Drop any field the client is not allowed to set (AUTH-BDD-0085 / 0661): a `role`, `is_admin`, or any
  * other injected key is removed, never read, so sign-up data can never set a role (D — a new account is
- * always the member role only). Returns the sanitized key list and whether any privileged/unknown field
- * was present, so the command can record one `unexpected_field` event without ever echoing the value.
+ * always the member role only). Returns whether any privileged/unknown field was present, so the command
+ * can record one `unexpected_field` event without ever echoing the value.
+ *
+ * `allowed` is the command's own allow-list (deny-by-default). It defaults to the email sign-up fields; the
+ * Google joining-questions leg passes its own set (google-decider's ALLOWED_GOOGLE_JOIN_FIELDS), so the ONE
+ * strip implementation serves both paths (0131/0662) instead of a second copy — only the allow-list differs.
  */
-export function stripPrivilegedFields(rawKeys: readonly string[]): {
+export function stripPrivilegedFields(
+  rawKeys: readonly string[],
+  allowed: readonly string[] = ALLOWED_SIGNUP_FIELDS
+): {
   injectedFieldPresent: boolean;
 } {
-  const allowed = new Set<string>(ALLOWED_SIGNUP_FIELDS);
-  return { injectedFieldPresent: rawKeys.some((k) => !allowed.has(k)) };
+  const allow = new Set<string>(allowed);
+  return { injectedFieldPresent: rawKeys.some((k) => !allow.has(k)) };
 }

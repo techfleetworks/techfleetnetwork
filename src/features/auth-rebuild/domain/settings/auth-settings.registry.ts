@@ -111,6 +111,15 @@ const decidedAuthSettings: AuthSettings = {
   consent: {
     noticeVersion: "2026-12-12",
   },
+  // Google / OAuth sign-in (Feature 2.3; D-46, owner 2026-11-08 — server-side PKCE, state bound to the
+  // starting browser). `attemptLifetimeMinutes` is how long a started attempt stays usable on return; a
+  // later return is refused (oauth_attempt_expired — AUTH-BDD-0475, boundary AUTH-BDD-0474). PROPOSED value
+  // pending owner confirmation: D-46 decides there IS a bounded, browser-bound window; the exact minutes is
+  // an open config item flagged in ADR 20261213-auth-rebuild-signup-google. The Google decider reads THIS
+  // (never a literal), so confirming the value is a one-line edit. INERT: no live flow reads it yet.
+  oauth: {
+    attemptLifetimeMinutes: 10,
+  },
   // DPoP proof settings (ADR 20261118 / B1 + DPoP Spec, RFC 9449). Owner-decided values, transcribed from
   // the canonical registry on the "Auth Refactor Use Cases, BDD, and Flow Charts" page (owner set them
   // 2026-11-19, blocker B5 on the Release Plan). INERT until auth_session ramps. The three Realtime/BFF
@@ -148,3 +157,12 @@ export const AUTH_SETTINGS: DeepReadonly<AuthSettings> = deepFreeze(
 export const CONFIRM_CODE_LIFETIME_MS: number = AUTH_SETTINGS.code.lifetimeMinutes * MINUTE_MS;
 export const CONFIRM_RESEND_WAIT_MS: number = AUTH_SETTINGS.code.resendWaitSeconds * SECOND_MS;
 export const CONFIRM_LOCKOUT_MS: number = AUTH_SETTINGS.code.lockoutMinutes * MINUTE_MS;
+
+/**
+ * The Google OAuth sign-in attempt lifetime in MILLISECONDS, derived here (the one settings home allowed to
+ * hold a `*Ms` conversion) from the decided minutes above. The Google decider (Feature 2.3) imports THIS for
+ * its freshness boundary (AUTH-BDD-0474/0475) instead of multiplying out a literal, so no flow/domain file
+ * hardcodes a duration and the single-source guard stays satisfied.
+ */
+export const OAUTH_ATTEMPT_LIFETIME_MS: number =
+  AUTH_SETTINGS.oauth.attemptLifetimeMinutes * MINUTE_MS;

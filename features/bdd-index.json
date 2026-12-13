@@ -9,13 +9,13 @@
   ],
   "totals": {
     "features": 32,
-    "scenarios": 341,
-    "executable": 120,
-    "pending": 221,
+    "scenarios": 377,
+    "executable": 155,
+    "pending": 222,
     "byStatus": {
       "executable": 5,
-      "partial": 5,
-      "pending": 22
+      "partial": 6,
+      "pending": 21
     }
   },
   "features": [
@@ -115,16 +115,15 @@
     {
       "path": "src/features/auth-rebuild/flows/google-oauth.feature",
       "domain": "auth-rebuild",
-      "title": "Google / OAuth sign-in (D-46 / D-12 / D-78 / D-75)",
+      "title": "Google sign-up (D-46 / D-12 / D-18)",
       "scenarios": {
-        "total": 9,
-        "executable": 0,
-        "pending": 9
+        "total": 45,
+        "executable": 35,
+        "pending": 10
       },
-      "status": "pending",
+      "status": "partial",
       "featureTags": [
-        "@auth",
-        "@pending"
+        "@auth"
       ],
       "audiences": [
         "anonymous",
