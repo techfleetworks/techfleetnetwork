@@ -12,14 +12,18 @@
 # D-20 (admin may resend confirmation, per-action, step-up-gated), D-26 (a reset never signs the member in),
 # D-56 (set a new password at confirm after more than one sign-up), D-30 (one neutral sign-up message).
 #
-# SCOPE SPLIT (owner-decided 2026-12-13 — see the ADR). All of Feature 2.5 is now owner-decided (D-21 parts
-# A/B/C and the Task-7 reminders decision). This PR 12 ships the DECIDED member-routing slice (Tasks 1–4)
-# EXECUTABLE: 14 scenarios. The CLEANUP/BOT scenarios (0016, 0634–0637, 0639, 0640) are committed @pending
-# and deferred to the auth-finish-joining realization PROGRAM — their realization is the DESTRUCTIVE 30-day
-# hard-delete job (D-21-C) plus the reminder series, split to the tight follow-up PR 12b so a destructive job
-# on a 767-user prod DB gets isolated compliance/security review. They are NOT blocked by an open decision;
-# PR 12b un-pends them. Two ticket IDs (0032 "hundreds stuck"; 0641 "cleanup-fail alert", @out-of-scope:D-15)
-# have NO scenario authored on the Use Cases page; they are not invented here and are flagged to the owner.
+# SCOPE SPLIT (owner-decided 2026-12-13 — see the ADR). All of Feature 2.5 is owner-decided (D-21 parts A/B/C
+# and the Task-7 reminders decision). PR 12 shipped the member-routing slice (Tasks 1–4). THIS PR (12b) ships
+# the DESTRUCTIVE cleanup + bot slice (Tasks 5 + 7) EXECUTABLE: the 7 cleanup/bot scenarios below (0016,
+# 0634–0637, 0639, 0640) are now driven by the pure cleanup-decider (eligibility) + cleanup-accounts (batch +
+# health) under auth-cleanup.steps.ts. D-21-C: hard-delete a never-confirmed, never-signed-in account 30 days
+# after the finish-joining email; audited, idempotent, dry-run-first, FAIL-CLOSED; INERT (no production
+# importer). The reminder series (Task 7, day 3/7/14) and the extra deletion GUARDS the owner did not author a
+# Use-Cases scenario for (never deletes a SIGNED-IN account; never deletes BEFORE the email; a mis-set cap
+# deletes nothing) are proven at the UNIT layer (cleanup-decider.test.ts / cleanup-accounts.test.ts) and the
+# cadence is settings-as-code; executable @auth BDD for them awaits owner-assigned AUTH-BDD ids and is flagged.
+# Two ticket IDs (0032 "hundreds stuck"; 0641 "cleanup-fail alert", decision/D-15 alerting) still have NO
+# scenario authored on the Use Cases page; they are not invented here and remain flagged to the owner.
 @auth
 Feature: Finish joining for stuck members (D-21 / D-20 / D-26)
   People who got stuck unconfirmed in the OLD system had no way to finish: sign-in said the password was
@@ -150,26 +154,27 @@ Feature: Finish joining for stuck members (D-21 / D-20 / D-26)
     Then the view shows the last saved stuck count and its time
     And the view shows that a fresh count is still running
 
-  # ---- @pending (realization) — the DESTRUCTIVE cleanup/deletion job + the bot case, split to PR 12b -----
-  # These are committed spec, not executable in THIS slice. D-21-C is DECIDED (hard-delete a never-confirmed,
-  # never-signed-in account 30 days after the finish-joining email); their realization is a destructive job on
-  # a live prod DB, so it ships in the tight follow-up PR 12b with full compliance/security care and @security
-  # guard scenarios. PR 12b un-pends them. Tracked to the auth-finish-joining program in requirement-map.json.
+  # ---- EXECUTABLE (PR 12b) — the DESTRUCTIVE cleanup/deletion job + the bot case (Tasks 5 + 7, D-21-C) -----
+  # Driven by the pure cleanup-decider (delete/keep eligibility, fail-closed) + cleanup-accounts (bounded batch
+  # + PII-free health view) under auth-cleanup.steps.ts. 0636 is the critical security guard (a confirmed member
+  # is NEVER deleted); 0634/0635 are the retention boundary (data-lifecycle); 0637 the mid-confirmation skip.
+  # The job is INERT (no production importer) until a later flagged realization slice performs the delete and
+  # propagates it across the primary store, caches, indexes, and the documented backup-expiry window.
 
-  @audience:member @usecase:stuck-unconfirmed @category:adverse @quality:security @severity:high @pending @pending:realization
+  @audience:member @usecase:stuck-unconfirmed @category:adverse @quality:security @severity:high
   Scenario: A bot account is stuck (AUTH-BDD-0016)
     Given a stuck account that was made by a bot
     When the bot tries to sign in with the password it set
     Then the account can never sign in without confirming
     And the account is handled by the owner's bot rule
 
-  @audience:member @usecase:pre-account-takeover @category:boundary @quality:compliance @severity:medium @pending @pending:realization
+  @audience:member @usecase:pre-account-takeover @category:boundary @quality:compliance @severity:medium
   Scenario: An unconfirmed account is kept until the cleanup time (AUTH-BDD-0634)
     Given an account unconfirmed for the keep time minus one hour
     When the cleanup job runs
     Then the account still exists
 
-  @audience:member @usecase:pre-account-takeover @category:boundary @quality:compliance @severity:high @pending @pending:realization
+  @audience:member @usecase:pre-account-takeover @category:boundary @quality:compliance @severity:high
   Scenario: An unconfirmed account past the cleanup time is removed (AUTH-BDD-0635)
     Given an account unconfirmed for the keep time plus one hour
     When the cleanup job runs
@@ -177,27 +182,27 @@ Feature: Finish joining for stuck members (D-21 / D-20 / D-26)
     And an event with reason "unconfirmed_removed" is recorded
     And the email can sign up again
 
-  @audience:member @usecase:pre-account-takeover @category:negative @quality:reliability @severity:critical @pending @pending:realization
+  @audience:member @usecase:pre-account-takeover @category:negative @quality:security @severity:critical
   Scenario: Cleanup never removes a confirmed account (AUTH-BDD-0636)
     Given a confirmed account made past the keep time
     When the cleanup job runs
     Then the account still exists
 
-  @audience:member @usecase:pre-account-takeover @category:concurrency @quality:reliability @severity:high @pending @pending:realization
+  @audience:member @usecase:pre-account-takeover @category:concurrency @quality:reliability @severity:high
   Scenario: Cleanup skips an account that is being confirmed (AUTH-BDD-0637)
     Given an account past the cleanup time with a code sent within the code lifetime
     When the cleanup job runs at the same moment the member types the code
     Then the account is confirmed
     And the cleanup job skips the account
 
-  @audience:member @usecase:pre-account-takeover @category:empty-overflow @quality:reliability @severity:medium @pending @pending:realization
+  @audience:member @usecase:pre-account-takeover @category:empty-overflow @quality:reliability @severity:medium
   Scenario: Many unconfirmed accounts are cleaned up in one run (AUTH-BDD-0639)
     Given 10000 accounts past the cleanup time
     When the cleanup job runs
     Then all 10000 are removed within the cleanup run budget
     And no confirmed account is removed
 
-  @audience:admin @usecase:pre-account-takeover @category:happy @quality:functional @severity:medium @pending @pending:realization
+  @audience:admin @usecase:pre-account-takeover @category:happy @quality:compliance @severity:medium
   Scenario: Admins see unconfirmed and removed counts (AUTH-BDD-0640)
     Given a cleanup snapshot with unconfirmed-now and removed-last-day counts
     When an admin opens the auth health page

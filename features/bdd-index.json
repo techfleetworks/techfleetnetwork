@@ -10,11 +10,11 @@
   "totals": {
     "features": 33,
     "scenarios": 398,
-    "executable": 169,
-    "pending": 229,
+    "executable": 176,
+    "pending": 222,
     "byStatus": {
-      "executable": 5,
-      "partial": 7,
+      "executable": 6,
+      "partial": 6,
       "pending": 21
     }
   },
@@ -118,10 +118,10 @@
       "title": "Finish joining for stuck members (D-21 / D-20 / D-26)",
       "scenarios": {
         "total": 21,
-        "executable": 14,
-        "pending": 7
+        "executable": 21,
+        "pending": 0
       },
-      "status": "partial",
+      "status": "executable",
       "featureTags": [
         "@auth"
       ],

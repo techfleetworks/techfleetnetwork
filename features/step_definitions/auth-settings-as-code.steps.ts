@@ -397,6 +397,7 @@ When("the registry contract validates them", function (this: SettingsWorld) {
       redirectAllowList: [...AUTH_SETTINGS.redirectAllowList],
       consent: AUTH_SETTINGS.consent,
       oauth: AUTH_SETTINGS.oauth,
+      cleanup: AUTH_SETTINGS.cleanup,
     });
     this.parseThrew = false;
   } catch (e) {

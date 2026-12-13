@@ -166,6 +166,43 @@ const oauthSchema = z
   })
   .strict();
 
+/**
+ * Unconfirmed-account cleanup + finish-joining reminders (Feature 2.5 Tasks 5 + 7; D-21-C + the reminder
+ * decision, owner 2026-12-13). The ONE home for the destructive-cleanup tunables, so the cleanup decider and
+ * the reminder scheduler read THESE, never a literal.
+ *   - `keepWindowDaysAfterEmail` — D-21-C: hard-delete a never-confirmed, never-signed-in account this many
+ *     days AFTER the finish-joining email was sent (the clock runs from the email, honoring D-21-B — the
+ *     email always goes first). Decided 30. The [1, 365] bound is a CI sanity range (a 0 would delete the
+ *     instant the email is sent, before anyone can act).
+ *   - `reminderCadenceDays` — Task 7: capped, spaced finish-joining reminder emails, sent on these
+ *     day-offsets measured from the finish-joining email. Decided [3, 7, 14].
+ *   - `reminderCapDays` — Task 7: no reminder is sent past this many days from the email. Decided 14.
+ * Interplay guards, enforced here so a bad combination fails fast at load: the cadence is STRICTLY
+ * increasing (ordered, no duplicate send day), the last reminder is within the cap, and the whole reminder
+ * series fits INSIDE the hard-delete window (cap <= keep window), so a reminder can never be scheduled for an
+ * account that has already been deleted.
+ */
+const cleanupSchema = z
+  .object({
+    keepWindowDaysAfterEmail: z.number().int().min(1).max(365),
+    reminderCadenceDays: z.array(z.number().int().positive()).nonempty(),
+    reminderCapDays: z.number().int().positive(),
+  })
+  .strict()
+  .refine((c) => c.reminderCadenceDays.every((d, i, a) => i === 0 || d > a[i - 1]), {
+    message: "reminderCadenceDays must be strictly increasing (ordered, no duplicate send day)",
+    path: ["reminderCadenceDays"],
+  })
+  .refine((c) => Math.max(...c.reminderCadenceDays) <= c.reminderCapDays, {
+    message: "the last reminder day must be within reminderCapDays",
+    path: ["reminderCadenceDays"],
+  })
+  .refine((c) => c.reminderCapDays <= c.keepWindowDaysAfterEmail, {
+    message:
+      "reminderCapDays must be within keepWindowDaysAfterEmail (a reminder can never be scheduled past the hard-delete window)",
+    path: ["reminderCapDays"],
+  });
+
 export const authSettingsSchema = z
   .object({
     session: z
@@ -196,6 +233,7 @@ export const authSettingsSchema = z
     email: emailSchema,
     consent: consentSchema,
     oauth: oauthSchema,
+    cleanup: cleanupSchema,
     dpop: dpopSchema,
     /** The canonical site address (TR-1). The identity-engine Site URL is set by hand to match. */
     mainAddress: z.string().url(),
