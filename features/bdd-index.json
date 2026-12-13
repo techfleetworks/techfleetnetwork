@@ -8,13 +8,13 @@
     "internal"
   ],
   "totals": {
-    "features": 32,
-    "scenarios": 377,
-    "executable": 155,
-    "pending": 222,
+    "features": 33,
+    "scenarios": 398,
+    "executable": 169,
+    "pending": 229,
     "byStatus": {
       "executable": 5,
-      "partial": 6,
+      "partial": 7,
       "pending": 21
     }
   },
@@ -110,6 +110,24 @@
       "audiences": [
         "anonymous",
         "internal"
+      ]
+    },
+    {
+      "path": "src/features/auth-rebuild/flows/finish-joining.feature",
+      "domain": "auth-rebuild",
+      "title": "Finish joining for stuck members (D-21 / D-20 / D-26)",
+      "scenarios": {
+        "total": 21,
+        "executable": 14,
+        "pending": 7
+      },
+      "status": "partial",
+      "featureTags": [
+        "@auth"
+      ],
+      "audiences": [
+        "anonymous",
+        "admin"
       ]
     },
     {

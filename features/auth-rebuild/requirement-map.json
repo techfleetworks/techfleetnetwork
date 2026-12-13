@@ -18,7 +18,9 @@
     "D-66": "No alerting in the MVP; verbose logging + manual admin review now, alerting is a later refactor.",
     "D-70": "KPI registry deferred to the observability refactor; Feature 1.9 is the reason-code list only.",
     "D-25": "Seven wrong confirmation-code tries lock the CODE (M-TOO-MANY), server-side. The stranger-lockout sub-question was RULED by the owner 2026-12-12: 'lock the code, not the member' — the code is dead but the member can always resend a fresh code immediately (try count reset), bounded only by the resend wait + caps (D-51); no account/flow lockout. AUTH-BDD-0083 is now executable; AUTH-BDD-0571/0581 show M-TOO-MANY on the same over-limit state.",
-    "D-76": "Notice-version-change handling on a repeat Google sign up is out of scope now (owner): the initial consent captured at sign up (D-18) still applies; a notice change is hard-coded if the policy changes. AUTH-BDD-0173 is committed @pending under this decision, not built in PR 11."
+    "D-76": "Notice-version-change handling on a repeat Google sign up is out of scope now (owner): the initial consent captured at sign up (D-18) still applies; a notice change is hard-coded if the policy changes. AUTH-BDD-0173 is committed @pending under this decision, not built in PR 11.",
+    "D-21": "Finish-joining for stuck members. Part A (one finish-joining email, once), Part B (never delete a human account before that email), and Part C (hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email) are ALL DECIDED (A/B 2026-11-07, C 2026-12-13). PR 12 ships the decided member routing (Tasks 1–4); the destructive cleanup/deletion job + reminders (the D-21-C realization) ship in follow-up PR 12b.",
+    "D-20": "Admin support actions via per-action server-side RBAC incl. resend confirmation; step-up 2FA. DECIDED 2026-11-07. PR 12 ships the resend-confirmation routing decision (admin two-step gated, code never shown to the admin, audited)."
   },
   "flows": {
     "sign-up": "src/features/auth-rebuild/flows/sign-up.feature",
@@ -33,7 +35,7 @@
     "auth-security-events": "1.14 Task 6 / TR-9 / TAC-9 — tamper-evident audit_log security slice. KNOWN OPEN DEFECT: record_event's audit_log branch delegates to append_audit_log_entry and silently NOPs on undefined_function, so these are not yet discharged by the foundation.",
     "auth-admin-history": "Feature 1.5 Monitoring Activity — the admin daily-health view and stuck-member lookup read this store; the admin-facing searchability scenarios land with 1.5.",
     "auth-signup-realization": "Feature 2.1/2.4 realization slice — the inert sign-up edge function, the React screens, the email templates, the D-56 set-password-at-confirm confirm-side enforcement, and the account+consent migration. The contract-first PR 10 defers the UI/edge/migration-bound scenarios here (matching the confirm-flow precedent PR 08).",
-    "auth-finish-joining": "Feature 2.5 'Finish joining for stuck members' — resolving members left unconfirmed by the old auth system.",
+    "auth-finish-joining": "Feature 2.5 'Finish joining for stuck members' — the DESTRUCTIVE cleanup/deletion job (D-21-C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email) and the capped reminder series (Task 7), split from the PR 12 member-routing slice into a tight follow-up PR 12b for isolated compliance/security review.",
     "auth-private-pages": "Feature 1.8 'Private auth pages' — the authorization middleware that refuses member pages until the required consent is accepted (post-sign-up access control, not the sign-up command).",
     "auth-google-realization": "Feature 2.3 realization slice — the Google OAuth edge-function orchestrator (server-side PKCE authorization-code exchange per D-46, state-to-browser binding, single-use enforcement), the React return page (code-strip + no-referrer, 1000), the joining-draft persistence after a tab close (0112), faithful Google-name storage (0113), and the admin auth-events view that displays the emitted Google events (Feature 1.14: 0106/0119/0141/0170/0206/0268). The pure google-decider (PR 11) is driven by it; these scenarios become executable when the realization slice lands (rule A flips them then)."
   },
@@ -208,6 +210,12 @@
       "title": "Sign up with Google",
       "expectedScenarioCount": 30,
       "note": "Feature 2.3 (D-46 server-side PKCE / D-43 device-bound session / D-12 never auto-link to an unconfirmed account / D-18 same consent + safety on every path / D-45 role always member). 27 owned scenarios are executable now in google-oauth.feature via the pure google-decider driven identically by vitest units and the BDD steps: the OAuth return leg (CSRF/state/single-use/PKCE-verifier/freshness/exchange/verified-email + D-12 resolution) and the joining-questions finish leg (reusing the email flow's safety predicates). 3 are program-deferred: 0112 (joining-draft persistence), 0113 (faithful name storage), 1000 (browser return-page hardening) -> auth-google-realization (browser/edge, not a pure decision). By rule C the ticket is in-progress, not done. ADR 20261213-auth-rebuild-signup-google. Stacked on PR 10 to reuse the shared signup safety predicates. INERT: the decider is imported by no production module."
+    },
+    "2.5": {
+      "status": "in-progress",
+      "title": "Finish joining for stuck members",
+      "expectedScenarioCount": 23,
+      "note": "Feature 2.5 (D-21 A+B+C / D-20 / D-26 + the Task-7 reminders decision). ALL of 2.5 is owner-decided as of 2026-12-13 (D-21-C + reminders decided that day). PR 12 ships the member-routing slice (Tasks 1–4) executable now in finish-joining.feature via the pure finish-joining-decider + stuck-accounts (14 scenarios: stuck sign-in / sign-up-again / forgot-password / one-time email all issue a fresh code and KEEP the account+password; admin resend; the stuck-account health-view count; the one-time-email batch plan). The 7 cleanup/bot scenarios (0016, 0634–0637, 0639, 0640) are committed @pending and deferred to the auth-finish-joining realization PROGRAM — their realization is the DESTRUCTIVE 30-day hard-delete job (+ reminder series), split to the tight follow-up PR 12b for isolated compliance/security review of a destructive job on a 767-user prod DB (sequencing owner-delegated, 2026-12-13). By rule C the ticket stays in-progress until PR 12b lands. Two ticket-listed ids have NO authored scenario on the Notion Use Cases page and are flagged to the owner for reconciliation: 0641 (cleanup-failure alerting, deferred decision D-15 — alerting out of scope) and 0032 (listed among pass-now but no body exists; owed, tracked to the auth-finish-joining program). ADR 20261213-auth-rebuild-finish-joining. Inert behind the existing OFF cutover flags (no new flag)."
     }
   },
   "scenarios": [
@@ -1697,6 +1705,217 @@
       "category": "empty-overflow",
       "audience": "member",
       "title": "A return link with no code and no error is refused"
+    },
+    {
+      "id": "AUTH-BDD-0001",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member signs in with the old password and finishes joining"
+    },
+    {
+      "id": "AUTH-BDD-0002",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member signs up again and keeps their password"
+    },
+    {
+      "id": "AUTH-BDD-0003",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member finishes joining through Forgot password"
+    },
+    {
+      "id": "AUTH-BDD-0004",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member confirms from the one-time finish-joining email"
+    },
+    {
+      "id": "AUTH-BDD-0006",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A stuck member returns after many months"
+    },
+    {
+      "id": "AUTH-BDD-0022",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees how many accounts are stuck and resolved"
+    },
+    {
+      "id": "AUTH-BDD-0023",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin resends a confirmation email to a stuck member"
+    },
+    {
+      "id": "AUTH-BDD-0024",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "edge",
+      "audience": "admin",
+      "title": "A stuck account with a support note stays noted after confirming"
+    },
+    {
+      "id": "AUTH-BDD-0025",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "error",
+      "audience": "admin",
+      "title": "The one-time email job resumes without sending duplicates"
+    },
+    {
+      "id": "AUTH-BDD-0026",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "The one-time email batch stays under the email limit"
+    },
+    {
+      "id": "AUTH-BDD-0027",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "The stuck count updates on the next refresh"
+    },
+    {
+      "id": "AUTH-BDD-0029",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "admin",
+      "title": "Two admins resend to the same member at once"
+    },
+    {
+      "id": "AUTH-BDD-0031",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "admin",
+      "title": "No stuck accounts remain"
+    },
+    {
+      "id": "AUTH-BDD-0033",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "timeout",
+      "audience": "admin",
+      "title": "The stuck count is slow to compute"
+    },
+    {
+      "id": "AUTH-BDD-0016",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A bot account is stuck",
+      "note": "D-21 parts A/B/C all DECIDED 2026-12-13 (part C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email). This scenario is no longer blocked by an open decision; its realization — the DESTRUCTIVE cleanup/deletion job (and reminder series) — ships executable in the tight follow-up PR 12b (auth-finish-joining realization), split out for isolated compliance/security review of a destructive job on a live prod DB. Committed @pending here, un-pended by PR 12b."
+    },
+    {
+      "id": "AUTH-BDD-0634",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "boundary",
+      "audience": "member",
+      "title": "An unconfirmed account is kept until the cleanup time",
+      "note": "D-21 parts A/B/C all DECIDED 2026-12-13 (part C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email). This scenario is no longer blocked by an open decision; its realization — the DESTRUCTIVE cleanup/deletion job (and reminder series) — ships executable in the tight follow-up PR 12b (auth-finish-joining realization), split out for isolated compliance/security review of a destructive job on a live prod DB. Committed @pending here, un-pended by PR 12b."
+    },
+    {
+      "id": "AUTH-BDD-0635",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "boundary",
+      "audience": "member",
+      "title": "An unconfirmed account past the cleanup time is removed",
+      "note": "D-21 parts A/B/C all DECIDED 2026-12-13 (part C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email). This scenario is no longer blocked by an open decision; its realization — the DESTRUCTIVE cleanup/deletion job (and reminder series) — ships executable in the tight follow-up PR 12b (auth-finish-joining realization), split out for isolated compliance/security review of a destructive job on a live prod DB. Committed @pending here, un-pended by PR 12b."
+    },
+    {
+      "id": "AUTH-BDD-0636",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "negative",
+      "audience": "member",
+      "title": "Cleanup never removes a confirmed account",
+      "note": "D-21 parts A/B/C all DECIDED 2026-12-13 (part C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email). This scenario is no longer blocked by an open decision; its realization — the DESTRUCTIVE cleanup/deletion job (and reminder series) — ships executable in the tight follow-up PR 12b (auth-finish-joining realization), split out for isolated compliance/security review of a destructive job on a live prod DB. Committed @pending here, un-pended by PR 12b."
+    },
+    {
+      "id": "AUTH-BDD-0637",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Cleanup skips an account that is being confirmed",
+      "note": "D-21 parts A/B/C all DECIDED 2026-12-13 (part C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email). This scenario is no longer blocked by an open decision; its realization — the DESTRUCTIVE cleanup/deletion job (and reminder series) — ships executable in the tight follow-up PR 12b (auth-finish-joining realization), split out for isolated compliance/security review of a destructive job on a live prod DB. Committed @pending here, un-pended by PR 12b."
+    },
+    {
+      "id": "AUTH-BDD-0639",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "Many unconfirmed accounts are cleaned up in one run",
+      "note": "D-21 parts A/B/C all DECIDED 2026-12-13 (part C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email). This scenario is no longer blocked by an open decision; its realization — the DESTRUCTIVE cleanup/deletion job (and reminder series) — ships executable in the tight follow-up PR 12b (auth-finish-joining realization), split out for isolated compliance/security review of a destructive job on a live prod DB. Committed @pending here, un-pended by PR 12b."
+    },
+    {
+      "id": "AUTH-BDD-0640",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "happy",
+      "audience": "admin",
+      "title": "Admins see unconfirmed and removed counts",
+      "note": "D-21 parts A/B/C all DECIDED 2026-12-13 (part C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email). This scenario is no longer blocked by an open decision; its realization — the DESTRUCTIVE cleanup/deletion job (and reminder series) — ships executable in the tight follow-up PR 12b (auth-finish-joining realization), split out for isolated compliance/security review of a destructive job on a live prod DB. Committed @pending here, un-pended by PR 12b."
+    },
+    {
+      "id": "AUTH-BDD-0641",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "decision",
+      "authority": "D-15",
+      "category": "adverse",
+      "audience": "admin",
+      "title": "Cleanup-job failure is surfaced to admins",
+      "note": "NOT authored on the Notion Use Cases page (use case 2 ends at 0640). The ticket lists it as the cleanup-failure alert; alerting is out of scope by D-15. Recorded deferred and FLAGGED TO THE OWNER for reconciliation — not invented as a body here."
+    },
+    {
+      "id": "AUTH-BDD-0032",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "empty-overflow",
+      "audience": "admin",
+      "title": "Hundreds of accounts are stuck at once",
+      "note": "NOT authored on the Notion Use Cases page (the list jumps 0031 -> 0033). The ticket lists it among pass-now scenarios but no scenario body exists. Owed work tracked to the auth-finish-joining program and FLAGGED TO THE OWNER for reconciliation — not invented as a body here."
     }
   ]
 }
