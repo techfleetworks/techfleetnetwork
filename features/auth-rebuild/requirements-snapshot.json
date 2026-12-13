@@ -725,6 +725,103 @@
           "disposition": "owned"
         }
       ]
+    },
+    "2.5": {
+      "name": "Finish joining for stuck members",
+      "owned": [
+        {
+          "id": "AUTH-BDD-0001",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0002",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0003",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0004",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0006",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0022",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0023",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0024",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0025",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0026",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0027",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0029",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0031",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0033",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0016",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0634",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0635",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0636",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0637",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0639",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0640",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0641",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0032",
+          "disposition": "owned"
+        }
+      ]
     }
   }
 }

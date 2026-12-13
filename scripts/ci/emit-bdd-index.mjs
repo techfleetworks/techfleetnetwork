@@ -117,6 +117,11 @@ export const FEATURE_AUDIENCES = {
   // admins appear in the role-protection + observability scenarios. Browser/edge realization scenarios
   // (0112/0113/1000) + the admin events-view scenarios stay @pending.
   "src/features/auth-rebuild/flows/google-oauth.feature": ["anonymous", "authenticated", "admin"],
+  // Finish joining for stuck members (Feature 2.5) — PR 12 makes the DECIDED member routing (Tasks 1–4)
+  // executable via the pure finish-joining-decider + stuck-accounts. A stuck member is anonymous until they
+  // finish confirming; admins resend confirmation and read the stuck-account health view. The cleanup-job
+  // scenarios (Task 5) stay @pending until the owner decides the bot-cleanup rule (D-21 part C).
+  "src/features/auth-rebuild/flows/finish-joining.feature": ["anonymous", "admin"],
   "src/features/auth-rebuild/flows/enumeration-resistance.feature": ["anonymous", "internal"],
   "supabase/functions/public-class-detail/public-class-detail.feature": [
     "anonymous",
