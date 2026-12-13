@@ -113,10 +113,10 @@ const decidedAuthSettings: AuthSettings = {
   },
   // Google / OAuth sign-in (Feature 2.3; D-46, owner 2026-11-08 — server-side PKCE, state bound to the
   // starting browser). `attemptLifetimeMinutes` is how long a started attempt stays usable on return; a
-  // later return is refused (oauth_attempt_expired — AUTH-BDD-0475, boundary AUTH-BDD-0474). PROPOSED value
-  // pending owner confirmation: D-46 decides there IS a bounded, browser-bound window; the exact minutes is
-  // an open config item flagged in ADR 20261213-auth-rebuild-signup-google. The Google decider reads THIS
-  // (never a literal), so confirming the value is a one-line edit. INERT: no live flow reads it yet.
+  // later return is refused (oauth_attempt_expired — AUTH-BDD-0475, boundary AUTH-BDD-0474). Value is 10,
+  // owner-confirmed 2026-12-13: D-46 decides there IS a bounded, browser-bound window; the exact minutes
+  // (settled at 10) is recorded in ADR 20261213-auth-rebuild-signup-google. The Google decider reads THIS
+  // (never a literal), so any future change is a one-line edit. INERT: no live flow reads it yet.
   oauth: {
     attemptLifetimeMinutes: 10,
   },

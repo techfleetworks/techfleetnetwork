@@ -101,13 +101,13 @@ OAuth/identity scenarios and finish-leg safety scenarios, plus 2.4's eight Googl
 - **D-76 decision** — 0173 (notice-version change on a repeat Google sign up) is owner-scoped **out of scope**
   now; the initial consent at sign up (D-18) still applies.
 
-## Open config item (flagged, not invented)
+## Config item (owner-confirmed)
 
-`oauth.attemptLifetimeMinutes` (the freshness window for 0474/0475) is pinned at **10 minutes** as a **proposed**
-value **pending owner confirmation**. The _existence_ of a bounded, browser-bound window is decided (D-46); only
-the exact minutes is a tunable. It is config-as-code in the one registry (`OAUTH_ATTEMPT_LIFETIME_MS`), read by
-the decider, never a literal — so confirming the value is a one-line edit. This is surfaced to the owner rather
-than silently chosen; it does not block the contract.
+`oauth.attemptLifetimeMinutes` (the freshness window for 0474/0475) is pinned at **10 minutes**, **owner-confirmed
+2026-12-13**. The _existence_ of a bounded, browser-bound window is decided (D-46); the exact minutes was a tunable,
+now settled at 10. It is config-as-code in the one registry (`OAUTH_ATTEMPT_LIFETIME_MS`), read by the decider,
+never a literal — so any future change is a one-line edit. It was surfaced to the owner rather than silently chosen;
+it does not block the contract.
 
 ## Stale ticket prose (flagged)
 
@@ -122,7 +122,7 @@ Flagged to the owner/parent session; no code depends on the stale sentence.
   — all proven as executable regressions, not prose. The email and Google paths share one safety implementation,
   so they cannot drift.
 - **Cost / follow-up.** PR 11 branches off `main` (PR 10 merged 2026-12-13). The realization slice
-  (edge orchestrator, return page, session store, admin events view) and the `oauth.attemptLifetimeMinutes`
-  confirmation remain; the cutover-flag choice is its ADR. Until then the flow is dark.
+  (edge orchestrator, return page, session store, admin events view) remains; the cutover-flag choice is its ADR.
+  Until then the flow is dark. (`oauth.attemptLifetimeMinutes` is settled: 10 min, owner-confirmed 2026-12-13.)
 - **Security bar held.** One Supabase client; no RLS/validation/types weakened; the closed reason-code list is
   not grown; no secret stored in the registry (the Google client id/secret stay in Vault, D-4).

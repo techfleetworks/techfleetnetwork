@@ -156,9 +156,9 @@ const consentSchema = z
  * pin (AUTH-BDD-0474/0475) is one source. `attemptLifetimeMinutes` is how long a started sign-in attempt
  * (its browser-bound state + server-held PKCE verifier) stays usable on return; a return after it is refused
  * (M-LINK-INVALID / oauth_attempt_expired). The [1, 60] bound is a CI sanity range (a 0 would expire every
- * attempt instantly). VALUE pending owner confirmation — the EXISTENCE of a bounded, browser-bound window is
- * decided (D-46); the exact minutes is a tunable flagged in ADR 20261213-auth-rebuild-signup-google as an
- * open config item. Pinned here (not a literal) so the realization slice reads it and a later change is one edit.
+ * attempt instantly). VALUE owner-confirmed 2026-12-13 (10 min) — the EXISTENCE of a bounded, browser-bound
+ * window is decided (D-46); the exact minutes is settled at 10, recorded in ADR 20261213-auth-rebuild-signup-google.
+ * Pinned here (not a literal) so the realization slice reads it and any later change is one edit.
  */
 const oauthSchema = z
   .object({
