@@ -69,6 +69,31 @@ function decodeJsonSegment(seg: string): Record<string, unknown> | null {
   }
 }
 
+/** Fill `byteLength` CSPRNG bytes and base64url-encode them (no padding) — the one entropy source. */
+function randomBase64url(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return bytesToBase64url(bytes);
+}
+
+/**
+ * Mint the two parts of a fresh opaque session reference (never a guessable value): a random UUID
+ * `lookupId` (the row key, also the DB lookup path) and a 256-bit base64url `secret`. The caller stores
+ * only SHA-256(secret) server-side and hands the client `formatReference(lookupId, secret)`; the raw
+ * secret never persists. 32 bytes → ~43 base64url chars, inside the domain's 22–64 secret-length bound.
+ */
+export function generateReferenceParts(): { lookupId: string; secret: string } {
+  return { lookupId: crypto.randomUUID(), secret: randomBase64url(32) };
+}
+
+/**
+ * A fresh server DPoP nonce (RFC 9449 §8): 256 bits of CSPRNG entropy, base64url. Rotated on every
+ * verify and handed back in the `DPoP-Nonce` response header; ~43 chars, inside the 128-char column bound.
+ */
+export function generateNonce(): string {
+  return randomBase64url(32);
+}
+
 /** SHA-256 (lowercase hex) of the reference secret, for the constant-time verifier compare. */
 export async function hashSecret(secret: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
@@ -141,7 +166,9 @@ export async function decodeAndVerify(proof: unknown): Promise<DecodedDpopClaims
     const verified = await crypto.subtle.verify(
       { name: "ECDSA", hash: "SHA-256" },
       key,
-      signature,
+      // base64urlToBytes yields a Uint8Array<ArrayBufferLike>; WebCrypto wants a BufferSource. The bytes
+      // are ArrayBuffer-backed (never shared), so the coercion is sound (Deno's lib is stricter than tsc).
+      signature as BufferSource,
       signingInput
     );
     if (!verified) return null;

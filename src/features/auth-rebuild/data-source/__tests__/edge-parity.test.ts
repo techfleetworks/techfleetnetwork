@@ -26,6 +26,7 @@ import {
 } from "../../domain/session/session-lifetime";
 import {
   validateDpopClaims,
+  nonceIfFresh,
   type DpopProofClaims,
   type DpopVerifyContext,
 } from "../../domain/dpop/dpop-proof";
@@ -34,8 +35,10 @@ import {
   clearReferenceCookie,
   REFERENCE_COOKIE_NAME,
 } from "../../domain/session/reference-cookie";
+import { isOk, isErr } from "../../domain/result";
 import { verifySession } from "../../service/verify-session.command";
 import { verifySessionEdge } from "../../../../../supabase/functions/auth-session/session-verify";
+import { AUTH_CUTOVER_FLAGS } from "../../domain/cutover-flags";
 
 describe("edge parity: settings mirror equals the registry (single source)", () => {
   it("DPoP settings match AUTH_SETTINGS.dpop", () => {
@@ -53,6 +56,36 @@ describe("edge parity: settings mirror equals the registry (single source)", () 
 
   it("the refusal vocabulary matches the domain closed list", () => {
     expect([...edge.SESSION_REFUSAL_REASONS]).toEqual([...SESSION_REFUSAL_REASONS]);
+  });
+
+  it("the edge Result guards (isOk/isErr) mirror the domain on both variants", () => {
+    const good = edge.ok(1);
+    const bad = edge.err("x");
+    expect([edge.isOk(good), edge.isErr(good)]).toEqual([isOk(good), isErr(good)]);
+    expect([edge.isOk(bad), edge.isErr(bad)]).toEqual([isOk(bad), isErr(bad)]);
+    expect([edge.isOk(good), edge.isErr(bad)]).toEqual([true, true]);
+  });
+
+  it("the edge cutover flag key matches AUTH_CUTOVER_FLAGS.session (inertness gate, single source)", () => {
+    expect(edge.AUTH_SESSION_FLAG_KEY).toBe(AUTH_CUTOVER_FLAGS.session);
+  });
+});
+
+describe("edge parity: nonceIfFresh matches the domain", () => {
+  const LIFE = AUTH_SETTINGS.dpop.nonceLifetimeMs;
+  const now = 1_765_000_000_000;
+  const cases: [string | null, number | null, number][] = [
+    ["nonce-A", now, now], // fresh: just issued
+    ["nonce-A", now - LIFE, now], // fresh: exactly at the lifetime edge
+    ["nonce-A", now - LIFE - 1, now], // stale: one ms past → null
+    [null, now, now], // no nonce stored → null
+    ["nonce-A", null, now], // nonce but no timestamp → null
+    ["nonce-A", now + 5000, now], // clock skew (issued "in the future") → still counts
+  ];
+  it.each(cases)("stored(%s,%s) now=%s agrees", (lastNonce, lastNonceAtMs, nowMs) => {
+    expect(nonceIfFresh(lastNonce, lastNonceAtMs, nowMs, LIFE)).toBe(
+      edge.nonceIfFresh(lastNonce, lastNonceAtMs, nowMs, LIFE)
+    );
   });
 });
 
@@ -76,7 +109,7 @@ describe("edge parity: parseReference matches the domain", () => {
       const b = edge.parseReference(raw);
       expect(b.ok).toBe(a.ok);
       if (a.ok && b.ok) expect(b.value).toEqual(a.value);
-      if (!a.ok && !b.ok) expect(b.error).toEqual(a.error);
+      if (isErr(a) && isErr(b)) expect(b.error).toEqual(a.error);
     }
   });
 });
@@ -196,7 +229,7 @@ describe("edge parity: validateDpopClaims matches the domain across a battery", 
       const b = edge.validateDpopClaims(claims, ctx);
       expect(b.ok).toBe(a.ok);
       if (a.ok && b.ok) expect(b.value).toEqual(a.value);
-      if (!a.ok && !b.ok) expect(b.error).toBe(a.error);
+      if (isErr(a) && isErr(b)) expect(b.error).toBe(a.error);
     }
   });
 });
@@ -248,6 +281,8 @@ describe("edge parity: verifySessionEdge matches the domain verifySession (the 4
       idleExpiresAtMs: NOW + 60_000,
       absoluteExpiresAtMs: NOW + 120_000,
       revokedAtMs: null as number | null,
+      lastNonce: "nonce-1" as string | null,
+      lastNonceAtMs: NOW as number | null,
       ...over,
     };
   }
@@ -273,6 +308,10 @@ describe("edge parity: verifySessionEdge matches the domain verifySession (the 4
     {
       label: "missing nonce when required → dpop_nonce_required",
       claims: { ...validClaims(), nonce: undefined },
+    },
+    {
+      label: "stored nonce past its lifetime → dpop_nonce_required",
+      lookup: { kind: "found", session: activeSession({ lastNonceAtMs: NOW - 300_001 }) },
     },
     {
       label: "positively revoked → session_revoked",
@@ -301,7 +340,6 @@ describe("edge parity: verifySessionEdge matches the domain verifySession (the 4
       store: {
         findByLookupId: async () => lookup,
         recordJtiIfNew: async () => s.jti ?? "new",
-        touchIdle: async () => {},
       },
       dpop: {
         decodeAndVerify: async () => claims,
@@ -310,6 +348,7 @@ describe("edge parity: verifySessionEdge matches the domain verifySession (the 4
       nowMs: () => NOW,
       clockSkewMs: 60_000,
       proofMaxAgeMs: 300_000,
+      nonceLifetimeMs: 300_000,
     };
     const input = {
       reference: `${LOOKUP}.${SECRET}`,
@@ -317,7 +356,6 @@ describe("edge parity: verifySessionEdge matches the domain verifySession (the 4
       method: "POST",
       url: URL,
       requireNonce: true,
-      expectedNonce: "nonce-1",
       ...s.input,
     };
     return { deps, input };
@@ -330,7 +368,7 @@ describe("edge parity: verifySessionEdge matches the domain verifySession (the 4
       const b = await verifySessionEdge(deps, input);
       expect(b.ok, s.label).toBe(a.ok);
       if (a.ok && b.ok) expect(b.value, s.label).toEqual(a.value);
-      if (!a.ok && !b.ok) expect(b.error, s.label).toEqual(a.error);
+      if (isErr(a) && isErr(b)) expect(b.error, s.label).toEqual(a.error);
     }
   });
 });

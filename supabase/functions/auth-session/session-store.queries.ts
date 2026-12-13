@@ -19,6 +19,7 @@ import type {
   StoredSession,
 } from "./session-verify.ts";
 import type { SessionAudience } from "./session-domain.ts";
+import { auditEdgeEvent } from "../_shared/audit.ts";
 
 interface AuthSessionRow {
   lookup_id: string;
@@ -30,6 +31,8 @@ interface AuthSessionRow {
   idle_expires_at: string;
   absolute_expires_at: string;
   revoked_at: string | null;
+  last_nonce: string | null;
+  last_nonce_at: string | null;
 }
 
 /** The row the edge inserts to create a session (instants precomputed by the handler from the registry). */
@@ -43,6 +46,9 @@ export interface NewSessionRow {
   issuedAtMs: number;
   idleExpiresAtMs: number;
   absoluteExpiresAtMs: number;
+  /** The first server nonce, issued at creation so the client's first verify already has one to echo. */
+  initialNonce: string;
+  initialNonceAtMs: number;
 }
 
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -59,12 +65,25 @@ function toStoredSession(row: AuthSessionRow): StoredSession {
     idleExpiresAtMs: ms(row.idle_expires_at),
     absoluteExpiresAtMs: ms(row.absolute_expires_at),
     revokedAtMs: row.revoked_at === null ? null : ms(row.revoked_at),
+    lastNonce: row.last_nonce,
+    lastNonceAtMs: row.last_nonce_at === null ? null : ms(row.last_nonce_at),
   };
 }
 
 export interface SessionStoreQueries extends SessionStorePort {
   /** Insert a freshly-created session. Returns false on any write failure (the handler reports + 503s). */
   insertSession(row: NewSessionRow): Promise<boolean>;
+  /**
+   * The post-verify row write, folded into ONE UPDATE (ADR 20261213): rotate the server nonce and, on a
+   * successful verify, advance the idle deadline. Best-effort — a failure must NEVER fail an already-valid
+   * verify, so it returns void and swallows the DB error (exactly the old touchIdle fail-safe, now also
+   * covering the nonce). Pass `idleExpiresAtMs: null` on the nonce-required handshake (no idle advance: the
+   * request did not verify). Only ever touches an un-revoked row.
+   */
+  writeSessionState(
+    lookupId: string,
+    state: { nonce: string; nonceAtMs: number; idleExpiresAtMs: number | null }
+  ): Promise<void>;
   /** Positively revoke a session (idempotent: only an un-revoked row is updated). */
   revokeSession(lookupId: string, reason: string): Promise<boolean>;
 }
@@ -75,7 +94,7 @@ export function createSessionStoreQueries(admin: SupabaseClient): SessionStoreQu
       const { data, error } = await admin
         .from("auth_sessions")
         .select(
-          "lookup_id, secret_sha256, bound_jkt, user_id, audience, issued_at, idle_expires_at, absolute_expires_at, revoked_at"
+          "lookup_id, secret_sha256, bound_jkt, user_id, audience, issued_at, idle_expires_at, absolute_expires_at, revoked_at, last_nonce, last_nonce_at"
         )
         .eq("lookup_id", lookupId)
         .maybeSingle();
@@ -96,15 +115,52 @@ export function createSessionStoreQueries(admin: SupabaseClient): SessionStoreQu
       return "unavailable";
     },
 
-    async touchIdle(lookupId: string, idleExpiresAtMs: number): Promise<void> {
-      // Best-effort: a failure here must never fail the verify (the command already treats a throw as
-      // non-critical). We swallow the DB error rather than throw, and never advance past absolute (the
-      // handler computes idleExpiresAtMs with the absolute cap already applied).
-      await admin
-        .from("auth_sessions")
-        .update({ idle_expires_at: iso(idleExpiresAtMs) })
-        .eq("lookup_id", lookupId)
-        .is("revoked_at", null);
+    async writeSessionState(
+      lookupId: string,
+      state: { nonce: string; nonceAtMs: number; idleExpiresAtMs: number | null }
+    ): Promise<void> {
+      // ONE best-effort UPDATE (ADR 20261213): rotate the nonce, and on a successful verify also advance
+      // idle. A failure must never fail the verify (the handler returns 200 regardless) — we swallow the
+      // DB error, exactly the old touchIdle fail-safe, now also covering the nonce (an un-rotated nonce
+      // just makes the next request re-handshake). Never touches a revoked row; idle is capped by the
+      // handler before it reaches here. The two column writes are one statement, so the row is never half
+      // updated.
+      const patch: Record<string, string> = {
+        last_nonce: state.nonce,
+        last_nonce_at: iso(state.nonceAtMs),
+      };
+      if (state.idleExpiresAtMs !== null) patch.idle_expires_at = iso(state.idleExpiresAtMs);
+      // Best-effort: NEVER fail the verify (a thrown/rejected call would otherwise 500 an already-valid
+      // verify). But REPORT the failure (scoped rule "errors are reported") so a persistent write failure
+      // — e.g. a column-grant regression degrading every request to a nonce re-handshake — is not silent.
+      try {
+        const { error } = await admin
+          .from("auth_sessions")
+          .update(patch)
+          .eq("lookup_id", lookupId)
+          .is("revoked_at", null);
+        if (error) {
+          void auditEdgeEvent(admin, {
+            fn: "auth-session",
+            event: "auth_session_state_write_failed",
+            table: "auth_sessions",
+            userId: null,
+            severity: "warn",
+            errorMessage: error.message,
+            fields: ["op:write_session_state"],
+          });
+        }
+      } catch (e) {
+        void auditEdgeEvent(admin, {
+          fn: "auth-session",
+          event: "auth_session_state_write_failed",
+          table: "auth_sessions",
+          userId: null,
+          severity: "warn",
+          errorMessage: e instanceof Error ? e.message : String(e),
+          fields: ["op:write_session_state", "mode:threw"],
+        });
+      }
     },
 
     async insertSession(row: NewSessionRow): Promise<boolean> {
@@ -118,6 +174,8 @@ export function createSessionStoreQueries(admin: SupabaseClient): SessionStoreQu
         issued_at: iso(row.issuedAtMs),
         idle_expires_at: iso(row.idleExpiresAtMs),
         absolute_expires_at: iso(row.absoluteExpiresAtMs),
+        last_nonce: row.initialNonce,
+        last_nonce_at: iso(row.initialNonceAtMs),
       });
       return !error;
     },

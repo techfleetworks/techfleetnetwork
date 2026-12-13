@@ -13,14 +13,17 @@
 import {
   ok,
   err,
+  isErr,
   type Result,
   type SessionRefusalReason,
   type SessionAudience,
   parseReference,
   constantTimeEqual,
   validateDpopClaims,
+  nonceIfFresh,
   isExpired,
   advanceIdleDeadline,
+  computeSessionDeadlines,
   type DpopProofClaims,
 } from "./session-domain.ts";
 
@@ -35,6 +38,8 @@ export interface StoredSession {
   idleExpiresAtMs: number;
   absoluteExpiresAtMs: number;
   revokedAtMs: number | null;
+  lastNonce: string | null;
+  lastNonceAtMs: number | null;
 }
 export type SessionLookup =
   { kind: "found"; session: StoredSession } | { kind: "not_found" } | { kind: "unavailable" };
@@ -43,7 +48,6 @@ export type JtiRecord = "new" | "replay" | "unavailable";
 export interface SessionStorePort {
   findByLookupId(lookupId: string): Promise<SessionLookup>;
   recordJtiIfNew(jti: string, expiresAtMs: number): Promise<JtiRecord>;
-  touchIdle(lookupId: string, idleExpiresAtMs: number): Promise<void>;
 }
 
 export interface DpopVerifyPort {
@@ -57,6 +61,7 @@ export interface VerifySessionDeps {
   nowMs: () => number;
   clockSkewMs: number;
   proofMaxAgeMs: number;
+  nonceLifetimeMs: number;
 }
 
 export interface VerifySessionInput {
@@ -65,7 +70,6 @@ export interface VerifySessionInput {
   method: string;
   url: string;
   requireNonce: boolean;
-  expectedNonce: string | null;
 }
 
 export interface ActiveSession {
@@ -115,16 +119,22 @@ export async function verifySessionEdge(
   if (!input.proof) return refuse("dpop_invalid_proof");
   const claims = await deps.dpop.decodeAndVerify(input.proof);
   if (!claims) return refuse("dpop_invalid_proof");
+  const expectedNonce = nonceIfFresh(
+    session.lastNonce,
+    session.lastNonceAtMs,
+    now,
+    deps.nonceLifetimeMs
+  );
   const claimCheck = validateDpopClaims(claims, {
     method: input.method,
     url: input.url,
     boundJkt: session.boundJkt,
     nowMs: now,
     requireNonce: input.requireNonce,
-    expectedNonce: input.expectedNonce,
+    expectedNonce,
     clockSkewMs: deps.clockSkewMs,
   });
-  if (!claimCheck.ok) return refuse(claimCheck.error);
+  if (isErr(claimCheck)) return refuse(claimCheck.error);
 
   const jtiOutcome = await deps.store.recordJtiIfNew(
     claimCheck.value.jti,
@@ -133,12 +143,84 @@ export async function verifySessionEdge(
   if (jtiOutcome === "replay") return refuse("dpop_replay");
   if (jtiOutcome === "unavailable") return CANNOT_VERIFY;
 
+  // No auth_sessions write here: the orchestration folds idle advance + nonce rotation into ONE best-effort
+  // UPDATE (ADR 20261213). The command returns the advanced idle deadline for that write.
   const idleExpiresAtMs = advanceIdleDeadline(session.audience, now, session.absoluteExpiresAtMs);
-  try {
-    await deps.store.touchIdle(session.lookupId, idleExpiresAtMs);
-  } catch {
-    // Best-effort idle advance: the verify already succeeded; never fail it on a telemetry/convenience write.
-  }
-
   return ok({ userId: session.userId, audience: session.audience, idleExpiresAtMs });
+}
+
+// ───────────────────────────── create (mint) orchestration ──────────────────────────────
+//
+// Extracted from the handler (judge-arch PR 05a-ii F2) so the mint-for-self invariant is pinned by a test,
+// not only by reading the handler. Two security-critical rules live here and are asserted by
+// src/features/auth-rebuild/data-source/__tests__/create-policy.test.ts:
+//   1. mint-for-self — `userId` is a REQUIRED input (D-44). The kernel has no access to a request body, so it
+//      structurally CANNOT derive the subject from caller-controlled input; the handler passes the verified
+//      GoTrue JWT subject. A future edit that tried to read userId from the body could not reach this kernel.
+//   2. a captured create proof cannot mint twice — the proof is replay-guarded (recordJtiIfNew) BEFORE any
+//      row is written, and the replay check fails CLOSED (store unavailable → cannot_verify, never a mint).
+// The create proof self-binds: boundJkt is the proof's own jkt, so validateDpopClaims' bound-key check
+// passes by construction and requireNonce is false (no nonce exists before the first session).
+
+export interface CreateSessionDeps {
+  store: Pick<SessionStorePort, "recordJtiIfNew">;
+  dpop: Pick<DpopVerifyPort, "decodeAndVerify">;
+  nowMs: () => number;
+  clockSkewMs: number;
+  proofMaxAgeMs: number;
+}
+
+export interface CreateSessionInput {
+  /** The subject, from the VERIFIED GoTrue JWT — never a request body (the kernel cannot see one). */
+  userId: string;
+  audience: SessionAudience;
+  proof: string | null;
+  method: string;
+  url: string;
+}
+
+export interface CreateMint {
+  userId: string;
+  audience: SessionAudience;
+  boundJkt: string;
+  issuedAtMs: number;
+  idleExpiresAtMs: number;
+  absoluteExpiresAtMs: number;
+}
+
+export async function decideCreateEdge(
+  deps: CreateSessionDeps,
+  input: CreateSessionInput
+): Promise<Result<CreateMint, VerifyFailure>> {
+  const now = deps.nowMs();
+
+  if (!input.proof) return refuse("dpop_invalid_proof");
+  const claims = await deps.dpop.decodeAndVerify(input.proof);
+  if (!claims) return refuse("dpop_invalid_proof");
+
+  const claimCheck = validateDpopClaims(claims, {
+    method: input.method,
+    url: input.url,
+    boundJkt: claims.jkt, // self-bind: the create proof defines the device key it binds
+    nowMs: now,
+    requireNonce: false, // no nonce exists before the first session
+    expectedNonce: null,
+    clockSkewMs: deps.clockSkewMs,
+  });
+  if (isErr(claimCheck)) return refuse(claimCheck.error);
+
+  // Replay-guard the create proof BEFORE minting (fails CLOSED: unavailable → cannot_verify, never a mint).
+  const jti = await deps.store.recordJtiIfNew(claimCheck.value.jti, now + deps.proofMaxAgeMs);
+  if (jti === "replay") return refuse("dpop_replay");
+  if (jti === "unavailable") return CANNOT_VERIFY;
+
+  const deadlines = computeSessionDeadlines(input.audience, now);
+  return ok({
+    userId: input.userId,
+    audience: input.audience,
+    boundJkt: claims.jkt,
+    issuedAtMs: now,
+    idleExpiresAtMs: deadlines.idleExpiresAtMs,
+    absoluteExpiresAtMs: deadlines.absoluteExpiresAtMs,
+  });
 }

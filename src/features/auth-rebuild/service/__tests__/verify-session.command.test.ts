@@ -32,6 +32,10 @@ function session(over: Partial<StoredSession> = {}): StoredSession {
     idleExpiresAtMs: NOW + 60_000,
     absoluteExpiresAtMs: NOW + 600_000,
     revokedAtMs: null,
+    // The server last issued "nonce-1" just now; the happy-path proof echoes it (expectedNonce is resolved
+    // from THIS stored state, not passed in).
+    lastNonce: "nonce-1",
+    lastNonceAtMs: NOW,
     ...over,
   };
 }
@@ -56,16 +60,12 @@ function deps(
     jti?: JtiRecord;
     decoded?: DpopProofClaims | null;
     hash?: string;
-    touchIdleRejects?: boolean;
   } = {}
 ): VerifySessionDeps {
   return {
     store: {
       findByLookupId: async () => over.lookup ?? { kind: "found", session: session() },
       recordJtiIfNew: async () => over.jti ?? "new",
-      touchIdle: async () => {
-        if (over.touchIdleRejects) throw new Error("store write failed");
-      },
     },
     dpop: {
       decodeAndVerify: async () => (over.decoded === undefined ? claims() : over.decoded),
@@ -74,6 +74,7 @@ function deps(
     nowMs: () => NOW,
     clockSkewMs: 30_000,
     proofMaxAgeMs: 300_000,
+    nonceLifetimeMs: 300_000,
   };
 }
 
@@ -84,7 +85,6 @@ function input(over: Partial<VerifySessionInput> = {}): VerifySessionInput {
     method: "POST",
     url: URL,
     requireNonce: true,
-    expectedNonce: "nonce-1",
     ...over,
   };
 }
@@ -149,8 +149,17 @@ describe("verifySession (ADR 20261211 / 20261118 — the BFF session+DPoP contra
     if (isErr(r)) expect(r.error).toEqual({ kind: "refused", reason: "dpop_key_mismatch" });
   });
 
-  it("VS-008: a proof missing the fresh nonce is dpop_nonce_required", async () => {
+  it("VS-008: a proof whose nonce does not match the session's issued nonce is dpop_nonce_required", async () => {
     const r = await verifySession(deps({ decoded: claims({ nonce: "stale" }) }), input());
+    expect(r.ok).toBe(false);
+    if (isErr(r)) expect(r.error).toEqual({ kind: "refused", reason: "dpop_nonce_required" });
+  });
+
+  it("VS-008b: a correctly-echoed nonce whose STORED issue is past its lifetime is dpop_nonce_required", async () => {
+    // The proof echoes "nonce-1", but the session's stored nonce was issued > nonceLifetimeMs ago, so
+    // nonceIfFresh resolves it to null → re-handshake. (Freshness policy lives in the command, ADR 20261213.)
+    const stale = session({ lastNonce: "nonce-1", lastNonceAtMs: NOW - 300_001 });
+    const r = await verifySession(deps({ lookup: { kind: "found", session: stale } }), input());
     expect(r.ok).toBe(false);
     if (isErr(r)) expect(r.error).toEqual({ kind: "refused", reason: "dpop_nonce_required" });
   });
@@ -167,9 +176,13 @@ describe("verifySession (ADR 20261211 / 20261118 — the BFF session+DPoP contra
     if (isErr(r)) expect(r.error).toEqual({ kind: "cannot_verify" });
   });
 
-  it("VS-011: a rejecting touchIdle NEVER fails an already-valid verify (no throw crosses the boundary)", async () => {
-    const r = await verifySession(deps({ touchIdleRejects: true }), input());
+  it("VS-011: the command does NO auth_sessions write; it returns the advanced idle deadline for the orchestration's single best-effort write", async () => {
+    // The idle+nonce write moved out of the command (ADR 20261213): the port it depends on has no write
+    // method, so a write failure can never reach this layer. The write fail-safe now lives where the write
+    // lives (writeSessionState swallows its own DB errors). Here we assert the valid path simply returns the
+    // advanced idle deadline for that write to persist.
+    const r = await verifySession(deps(), input());
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.value.userId).toBe("user-1");
+    if (r.ok) expect(r.value.idleExpiresAtMs).toBeGreaterThan(NOW);
   });
 });

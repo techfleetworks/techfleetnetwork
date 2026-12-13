@@ -16,6 +16,13 @@ import { EDGE_SESSION_SETTINGS } from "./session-settings.ts";
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
 export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
+// Narrowing guards (mirror of domain/result.ts). Required, not cosmetic: the Node tsconfig runs with
+// strictNullChecks OFF (tsconfig.json), under which a raw `if (!r.ok)` does NOT narrow `r` to the error
+// variant, so `r.error` fails to typecheck. These type-guards narrow explicitly, so the edge mirror
+// typechecks under Node tsc (via the parity test's import) exactly as the domain does. Deno (strict) was
+// already fine; this keeps BOTH checkers green.
+export const isOk = <T, E>(r: Result<T, E>): r is { ok: true; value: T } => r.ok;
+export const isErr = <T, E>(r: Result<T, E>): r is { ok: false; error: E } => !r.ok;
 
 // --- Closed refusal vocabulary (mirror of domain/session/session-reason.ts) -------------------------
 export const SESSION_REFUSAL_REASONS = [
@@ -138,6 +145,18 @@ function isNonEmptyString(v: unknown): v is string {
   return typeof v === "string" && v.length > 0;
 }
 
+/** Mirror of domain/dpop/dpop-proof.ts nonceIfFresh — the stored nonce counts only if fresh (RFC 9449 §8). */
+export function nonceIfFresh(
+  lastNonce: string | null,
+  lastNonceAtMs: number | null,
+  nowMs: number,
+  nonceLifetimeMs: number
+): string | null {
+  if (lastNonce === null || lastNonceAtMs === null) return null;
+  if (nowMs - lastNonceAtMs > nonceLifetimeMs) return null;
+  return lastNonce;
+}
+
 export function validateDpopClaims(
   claims: DpopProofClaims,
   ctx: DpopVerifyContext
@@ -164,6 +183,14 @@ export function validateDpopClaims(
   if (claims.jkt !== ctx.boundJkt) return err("dpop_key_mismatch");
   return ok({ jti: claims.jti });
 }
+
+// --- Cutover flag key (mirror of domain/cutover-flags.ts AUTH_CUTOVER_FLAGS.session) -----------------
+/**
+ * The ONE flag that gates the whole auth-session endpoint inert until the cutover flips it on. A literal
+ * here (the edge cannot import src/, ADR 20261207), pinned to the domain value by the parity test so it
+ * can never drift from AUTH_CUTOVER_FLAGS.session.
+ */
+export const AUTH_SESSION_FLAG_KEY = "auth_session";
 
 // --- Reference cookie (mirror of domain/session/reference-cookie.ts) ---------------------------------
 export const REFERENCE_COOKIE_NAME = "__Host-tfn_session";

@@ -12,7 +12,13 @@ import { describe, it, expect, beforeAll } from "vitest";
 import {
   decodeAndVerify,
   hashSecret,
+  generateReferenceParts,
+  generateNonce,
 } from "../../../../../supabase/functions/auth-session/dpop-crypto";
+import {
+  parseReference,
+  formatReference,
+} from "../../../../../supabase/functions/auth-session/session-domain";
 
 const enc = new TextEncoder();
 
@@ -186,5 +192,38 @@ describe("edge dpop-crypto: hashSecret", () => {
     const b = await hashSecret("the-reference-secret");
     expect(a).toBe(b);
     expect(a).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("edge dpop-crypto: CSPRNG minting (generateReferenceParts / generateNonce)", () => {
+  it("mints a reference the domain parser accepts, with a UUID lookupId and in-bounds secret", () => {
+    const { lookupId, secret } = generateReferenceParts();
+    expect(lookupId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    // 32 random bytes → 43 base64url chars, inside the domain's 22–64 secret bound.
+    expect(secret.length).toBeGreaterThanOrEqual(22);
+    expect(secret.length).toBeLessThanOrEqual(64);
+    expect(secret).toMatch(/^[A-Za-z0-9_-]+$/);
+    const parsed = parseReference(formatReference(lookupId, secret));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.lookupId).toBe(lookupId);
+      expect(parsed.value.secret).toBe(secret);
+    }
+  });
+
+  it("mints a distinct lookupId AND secret on every call (no fixed seed)", () => {
+    const a = generateReferenceParts();
+    const b = generateReferenceParts();
+    expect(a.lookupId).not.toBe(b.lookupId);
+    expect(a.secret).not.toBe(b.secret);
+  });
+
+  it("mints a base64url nonce inside the 128-char column bound, distinct each call", () => {
+    const n1 = generateNonce();
+    const n2 = generateNonce();
+    expect(n1).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(n1.length).toBeGreaterThan(0);
+    expect(n1.length).toBeLessThanOrEqual(128);
+    expect(n1).not.toBe(n2);
   });
 });

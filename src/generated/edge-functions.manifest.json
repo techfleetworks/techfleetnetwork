@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T14:46:43.553Z",
+  "generated_at": "2026-12-13T15:33:05.860Z",
   "functions": [
     {
       "name": "admin-purge-auth-user",
@@ -46,9 +46,9 @@
     {
       "name": "auth-session",
       "verify_jwt": false,
-      "kind": "public",
-      "critical": false,
-      "declared": false
+      "kind": "auth",
+      "critical": true,
+      "declared": true
     },
     {
       "name": "backfill-discord-usernames",
