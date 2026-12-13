@@ -17,7 +17,8 @@
     "D-15": "Alerting/paging is out of the MVP (recording is in scope; the alert sub-part is deferred).",
     "D-66": "No alerting in the MVP; verbose logging + manual admin review now, alerting is a later refactor.",
     "D-70": "KPI registry deferred to the observability refactor; Feature 1.9 is the reason-code list only.",
-    "D-25": "Seven wrong confirmation-code tries lock the CODE (M-TOO-MANY), server-side. The stranger-lockout sub-question was RULED by the owner 2026-12-12: 'lock the code, not the member' — the code is dead but the member can always resend a fresh code immediately (try count reset), bounded only by the resend wait + caps (D-51); no account/flow lockout. AUTH-BDD-0083 is now executable; AUTH-BDD-0571/0581 show M-TOO-MANY on the same over-limit state."
+    "D-25": "Seven wrong confirmation-code tries lock the CODE (M-TOO-MANY), server-side. The stranger-lockout sub-question was RULED by the owner 2026-12-12: 'lock the code, not the member' — the code is dead but the member can always resend a fresh code immediately (try count reset), bounded only by the resend wait + caps (D-51); no account/flow lockout. AUTH-BDD-0083 is now executable; AUTH-BDD-0571/0581 show M-TOO-MANY on the same over-limit state.",
+    "D-76": "Notice-version-change handling on a repeat Google sign up is out of scope now (owner): the initial consent captured at sign up (D-18) still applies; a notice change is hard-coded if the policy changes. AUTH-BDD-0173 is committed @pending under this decision, not built in PR 11."
   },
   "flows": {
     "sign-up": "src/features/auth-rebuild/flows/sign-up.feature",
@@ -33,7 +34,8 @@
     "auth-admin-history": "Feature 1.5 Monitoring Activity — the admin daily-health view and stuck-member lookup read this store; the admin-facing searchability scenarios land with 1.5.",
     "auth-signup-realization": "Feature 2.1/2.4 realization slice — the inert sign-up edge function, the React screens, the email templates, the D-56 set-password-at-confirm confirm-side enforcement, and the account+consent migration. The contract-first PR 10 defers the UI/edge/migration-bound scenarios here (matching the confirm-flow precedent PR 08).",
     "auth-finish-joining": "Feature 2.5 'Finish joining for stuck members' — resolving members left unconfirmed by the old auth system.",
-    "auth-private-pages": "Feature 1.8 'Private auth pages' — the authorization middleware that refuses member pages until the required consent is accepted (post-sign-up access control, not the sign-up command)."
+    "auth-private-pages": "Feature 1.8 'Private auth pages' — the authorization middleware that refuses member pages until the required consent is accepted (post-sign-up access control, not the sign-up command).",
+    "auth-google-realization": "Feature 2.3 realization slice — the Google OAuth edge-function orchestrator (server-side PKCE authorization-code exchange per D-46, state-to-browser binding, single-use enforcement), the React return page (code-strip + no-referrer, 1000), the joining-draft persistence after a tab close (0112), faithful Google-name storage (0113), and the admin auth-events view that displays the emitted Google events (Feature 1.14: 0106/0119/0141/0170/0206/0268). The pure google-decider (PR 11) is driven by it; these scenarios become executable when the realization slice lands (rule A flips them then)."
   },
   "$comment-foundationScenarios": [
     "The CLOSED, CODEOWNERS-guarded allowlist of executable @auth scenarios that are genuine",
@@ -200,6 +202,12 @@
       "title": "Sign up safety checks on the server",
       "expectedScenarioCount": 17,
       "note": "Feature 2.4 (D-18/D-31/D-57/D-58). 7 email-path scenarios are executable now in sign-up.feature via the signup decider (consent + 18+ + sanctions fail closed, member-role-only). 10 are deferred: the Google-path checks (0104/0120/0124/0131/0173/0180/0184/0662/1186) to the google-oauth flow (PR 11), and 1187 (consent-gated member pages) to the private-pages authorization slice. ADR 20261212-auth-rebuild-signup."
+    },
+    "2.3": {
+      "status": "in-progress",
+      "title": "Sign up with Google",
+      "expectedScenarioCount": 30,
+      "note": "Feature 2.3 (D-46 server-side PKCE / D-43 device-bound session / D-12 never auto-link to an unconfirmed account / D-18 same consent + safety on every path / D-45 role always member). 27 owned scenarios are executable now in google-oauth.feature via the pure google-decider driven identically by vitest units and the BDD steps: the OAuth return leg (CSRF/state/single-use/PKCE-verifier/freshness/exchange/verified-email + D-12 resolution) and the joining-questions finish leg (reusing the email flow's safety predicates). 3 are program-deferred: 0112 (joining-draft persistence), 0113 (faithful name storage), 1000 (browser return-page hardening) -> auth-google-realization (browser/edge, not a pure decision). By rule C the ticket is in-progress, not done. ADR 20261213-auth-rebuild-signup-google. Stacked on PR 10 to reuse the shared signup safety predicates. INERT: the decider is imported by no production module."
     }
   },
   "scenarios": [
@@ -411,61 +419,67 @@
       "id": "AUTH-BDD-0106",
       "ticket": "1.14",
       "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
       "category": "happy",
       "audience": "admin",
-      "title": "An admin sees each Google sign up step as an event with a reason"
+      "title": "An admin sees each Google sign up step as an event with a reason",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
     },
     {
       "id": "AUTH-BDD-0119",
       "ticket": "1.14",
       "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
       "category": "error",
       "audience": "admin",
-      "title": "An admin sees Google sign up failures with their reason"
+      "title": "An admin sees Google sign up failures with their reason",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
     },
     {
       "id": "AUTH-BDD-0141",
       "ticket": "1.14",
       "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
       "category": "timeout",
       "audience": "admin",
-      "title": "An admin sees Google sign up timeouts with their reason"
+      "title": "An admin sees Google sign up timeouts with their reason",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
     },
     {
       "id": "AUTH-BDD-0170",
       "ticket": "1.14",
       "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
       "category": "happy",
       "audience": "admin",
-      "title": "Each step of a repeat Google sign up records an event with one request id"
+      "title": "Each step of a repeat Google sign up records an event with one request id",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
     },
     {
       "id": "AUTH-BDD-0206",
       "ticket": "1.14",
       "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
       "category": "happy",
       "audience": "admin",
-      "title": "An admin sees the deletion and the new Google sign up as separate events"
+      "title": "An admin sees the deletion and the new Google sign up as separate events",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
     },
     {
       "id": "AUTH-BDD-0268",
       "ticket": "1.14",
       "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
       "category": "happy",
       "audience": "member",
-      "title": "Every Google sign in step records an event with one request id"
+      "title": "Every Google sign in step records an event with one request id",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
     },
     {
       "id": "AUTH-BDD-0294",
@@ -1345,92 +1359,85 @@
     {
       "id": "AUTH-BDD-0104",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "happy",
       "audience": "member",
-      "title": "I agree to the privacy notice and terms on the Google path"
+      "title": "I agree to the privacy notice and terms on the Google path",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-0120",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "boundary",
       "audience": "member",
-      "title": "The age check at its edge"
+      "title": "The age check at its edge",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-0124",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "negative",
       "audience": "member",
-      "title": "I do not tick the agree box on the Google path"
+      "title": "I do not tick the agree box on the Google path",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-0131",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "adverse",
       "audience": "admin",
-      "title": "A Google sign up request that asks for admin rights gets none"
+      "title": "A Google sign up request that asks for admin rights gets none",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-0173",
       "ticket": "2.4",
       "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "authorityType": "decision",
+      "authority": "D-76",
       "category": "edge",
       "audience": "member",
-      "title": "The privacy notice changed since I joined"
+      "title": "The privacy notice changed since I joined",
+      "note": "Out of scope now (D-76): notice-version-change on repeat Google sign up; committed @pending."
     },
     {
       "id": "AUTH-BDD-0180",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "adverse",
       "audience": "member",
-      "title": "My account was blocked by the safety checks"
+      "title": "My account was blocked by the safety checks",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-0184",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "permission",
       "audience": "admin",
-      "title": "Repeat Google sign up never changes admin rights"
+      "title": "Repeat Google sign up never changes admin rights",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-0662",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "adverse",
       "audience": "member",
-      "title": "Role claims from Google are ignored"
+      "title": "Role claims from Google are ignored",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-1186",
       "ticket": "2.4",
-      "status": "deferred",
-      "authorityType": "flow",
-      "authority": "google-oauth",
+      "status": "executable",
       "category": "adverse",
       "audience": "member",
-      "title": "The safety checks run on the server for every way of joining"
+      "title": "The safety checks run on the server for every way of joining",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
     },
     {
       "id": "AUTH-BDD-1187",
@@ -1441,6 +1448,255 @@
       "category": "adverse",
       "audience": "member",
       "title": "Skipping the consent step gives no access"
+    },
+    {
+      "id": "AUTH-BDD-0103",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I sign up with Google"
+    },
+    {
+      "id": "AUTH-BDD-0112",
+      "ticket": "2.3",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "edge",
+      "audience": "member",
+      "title": "I close the tab during the joining questions",
+      "note": "Committed @pending in google-oauth.feature; browser/edge realization (auth-google-realization) flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-0113",
+      "ticket": "2.3",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "edge",
+      "audience": "member",
+      "title": "My Google name has an apostrophe or accented letters",
+      "note": "Committed @pending in google-oauth.feature; browser/edge realization (auth-google-realization) flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-0116",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "The exchange with the identity engine fails"
+    },
+    {
+      "id": "AUTH-BDD-0118",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "The safety check service fails"
+    },
+    {
+      "id": "AUTH-BDD-0123",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "The safety checks block my Google sign up"
+    },
+    {
+      "id": "AUTH-BDD-0125",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "My Google email is not verified by Google"
+    },
+    {
+      "id": "AUTH-BDD-0126",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Someone sends me a return link they started"
+    },
+    {
+      "id": "AUTH-BDD-0127",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A return link cannot be used twice"
+    },
+    {
+      "id": "AUTH-BDD-0129",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A request that skips the joining questions cannot make an account"
+    },
+    {
+      "id": "AUTH-BDD-0134",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "permission",
+      "audience": "member",
+      "title": "No member session starts before the safety checks pass"
+    },
+    {
+      "id": "AUTH-BDD-0138",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "Google sends back no email address"
+    },
+    {
+      "id": "AUTH-BDD-0172",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I never finished the joining questions"
+    },
+    {
+      "id": "AUTH-BDD-0174",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I choose a different Google account"
+    },
+    {
+      "id": "AUTH-BDD-0179",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A return link cannot be reused on a repeat sign up"
+    },
+    {
+      "id": "AUTH-BDD-0269",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "My Google email is different from my Tech Fleet email"
+    },
+    {
+      "id": "AUTH-BDD-0279",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A Google return link my browser did not start"
+    },
+    {
+      "id": "AUTH-BDD-0282",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I start Google sign in in two tabs"
+    },
+    {
+      "id": "AUTH-BDD-0471",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A Google return link made on the attacker's device does not sign me in"
+    },
+    {
+      "id": "AUTH-BDD-0472",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "A Google return link with a bad state value is refused"
+    },
+    {
+      "id": "AUTH-BDD-0473",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A Google return link opened a second time is refused"
+    },
+    {
+      "id": "AUTH-BDD-0474",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A Google return works only while its sign in attempt is fresh"
+    },
+    {
+      "id": "AUTH-BDD-0475",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "timeout",
+      "audience": "member",
+      "title": "A Google return after the sign in attempt expired is refused"
+    },
+    {
+      "id": "AUTH-BDD-0476",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Two tabs start Google sign in at once"
+    },
+    {
+      "id": "AUTH-BDD-0477",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "The Google code exchange fails after the state matched"
+    },
+    {
+      "id": "AUTH-BDD-0996",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I sign in with Google using the exact return address"
+    },
+    {
+      "id": "AUTH-BDD-0999",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A code stolen from my return link cannot be traded on another device"
+    },
+    {
+      "id": "AUTH-BDD-1000",
+      "ticket": "2.3",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "adverse",
+      "audience": "member",
+      "title": "The code is removed from the return page before anything else loads",
+      "note": "Committed @pending in google-oauth.feature; browser/edge realization (auth-google-realization) flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-1004",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "Google sends back an error instead of a code"
+    },
+    {
+      "id": "AUTH-BDD-1005",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "A return link with no code and no error is refused"
     }
   ]
 }

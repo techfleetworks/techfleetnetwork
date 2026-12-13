@@ -112,6 +112,10 @@ export const FEATURE_AUDIENCES = {
   "src/features/auth-rebuild/flows/recovery-link.feature": ["anonymous"],
   "src/features/auth-rebuild/flows/sign-out.feature": ["authenticated", "admin"],
   "src/features/auth-rebuild/flows/mfa-two-step.feature": ["authenticated", "admin"],
+  // Google sign-up (Feature 2.3 + 2.4 Google-path) — PR 11 makes the Google command executable via the pure
+  // google-decider. Anonymous people join with Google; existing confirmed members sign in (authenticated);
+  // admins appear in the role-protection + observability scenarios. Browser/edge realization scenarios
+  // (0112/0113/1000) + the admin events-view scenarios stay @pending.
   "src/features/auth-rebuild/flows/google-oauth.feature": ["anonymous", "authenticated", "admin"],
   "src/features/auth-rebuild/flows/enumeration-resistance.feature": ["anonymous", "internal"],
   "supabase/functions/public-class-detail/public-class-detail.feature": [
