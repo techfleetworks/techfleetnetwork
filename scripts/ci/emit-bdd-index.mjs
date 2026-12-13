@@ -98,7 +98,10 @@ export const FEATURE_AUDIENCES = {
   // Decision Record (D-1..D-80) + the D-72 value registry.
   "src/features/auth-rebuild/flows/session-lifecycle.feature": ["authenticated", "admin"],
   "src/features/auth-rebuild/flows/sign-in.feature": ["anonymous", "admin"],
-  "src/features/auth-rebuild/flows/sign-up.feature": ["anonymous"],
+  // Sign up (email) — PR 10 makes the sign-up command executable (Feature 2.1 + 2.4 server safety checks).
+  // Anonymous people join; two scenarios are admin-facing (an injected-admin-role attempt, 0085; a repeat
+  // sign-up by an existing admin, 0161). Confirm-leg / sign-in / reset-request / Google scenarios stay @pending.
+  "src/features/auth-rebuild/flows/sign-up.feature": ["anonymous", "admin"],
   "src/features/auth-rebuild/flows/confirm-signup.feature": ["anonymous", "internal"],
   "src/features/auth-rebuild/flows/password-reset-request.feature": ["anonymous"],
   "src/features/auth-rebuild/flows/password-reset-complete.feature": [

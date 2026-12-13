@@ -410,6 +410,196 @@
           "disposition": "owned"
         }
       ]
+    },
+    "2.1": {
+      "name": "Sign up with email and password",
+      "owned": [
+        {
+          "id": "AUTH-BDD-0034",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0057",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0073",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0074",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0079",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0144",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0147",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0149",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0156",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0158",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0159",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0161",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0163",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0164",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0168",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0178",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0357",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0447",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0532",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0548",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0625",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0628",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0015",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0145",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0624",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0626",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0627",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0638",
+          "disposition": "owned"
+        }
+      ]
+    },
+    "2.4": {
+      "name": "Sign up safety checks on the server",
+      "owned": [
+        {
+          "id": "AUTH-BDD-0036",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0075",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0077",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0085",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0660",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0661",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0666",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0104",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0120",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0124",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0131",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0173",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0180",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0184",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-0662",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-1186",
+          "disposition": "owned"
+        },
+        {
+          "id": "AUTH-BDD-1187",
+          "disposition": "owned"
+        }
+      ]
     }
   }
 }

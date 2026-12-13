@@ -9,13 +9,13 @@
   ],
   "totals": {
     "features": 32,
-    "scenarios": 308,
-    "executable": 82,
-    "pending": 226,
+    "scenarios": 341,
+    "executable": 120,
+    "pending": 221,
     "byStatus": {
       "executable": 5,
-      "partial": 4,
-      "pending": 23
+      "partial": 5,
+      "pending": 22
     }
   },
   "features": [
@@ -267,19 +267,19 @@
     {
       "path": "src/features/auth-rebuild/flows/sign-up.feature",
       "domain": "auth-rebuild",
-      "title": "Sign up with email and password (D-45 / D-18 / D-57 / D-24 / D-73)",
+      "title": "Sign up with email and password (D-45 / D-18 / D-57 / D-24 / D-73 / D-81)",
       "scenarios": {
-        "total": 11,
-        "executable": 0,
-        "pending": 11
+        "total": 44,
+        "executable": 38,
+        "pending": 6
       },
-      "status": "pending",
+      "status": "partial",
       "featureTags": [
-        "@auth",
-        "@pending"
+        "@auth"
       ],
       "audiences": [
-        "anonymous"
+        "anonymous",
+        "admin"
       ]
     },
     {
