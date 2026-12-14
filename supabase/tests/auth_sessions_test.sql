@@ -37,10 +37,16 @@ SELECT ok(NOT has_table_privilege('anon',          'public.auth_dpop_jti', 'SELE
   'anon cannot SELECT auth_dpop_jti');
 SELECT ok(NOT has_table_privilege('authenticated', 'public.auth_dpop_jti', 'INSERT'),
   'authenticated cannot INSERT auth_dpop_jti');
--- Not even an admin READ policy exists — unlike auth_activity_log, session rows are never client-readable.
+-- No CLIENT policy exists — unlike auth_activity_log, session rows are never client-readable. The ONLY
+-- policy permitted is one scoped to the server role auth_svc (D-4, added 20261214140000_auth_narrow_role);
+-- it names no PostgREST role, so anon / authenticated / admin still cannot read a session row via PostgREST.
 SELECT ok(
-  NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'auth_sessions'),
-  'auth_sessions has NO RLS policy (no role, not even admin, may read it via PostgREST)');
+  NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'auth_sessions'
+      AND ('anon'::name = ANY (roles) OR 'authenticated'::name = ANY (roles) OR 'public'::name = ANY (roles))
+  ),
+  'auth_sessions has NO client-role RLS policy (no PostgREST role — anon/authenticated/admin — may read it)');
 
 -- ── 11. service_role can write a well-formed session (the single server write path).
 SET LOCAL role service_role;
