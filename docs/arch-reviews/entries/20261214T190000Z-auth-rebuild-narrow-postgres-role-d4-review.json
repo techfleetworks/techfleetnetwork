@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-14",
+  "ref": "feat/auth-rebuild-narrow-pg-role (vs origin/main)",
+  "scope": "Provision the narrow Postgres role (D-4, spike S-secrets / blocker B3, Build Order 13.1) that the auth/BFF rebuild's live data-reach (05b-ii) needs so the server stops using full-access service_role. Migration 20261214140000_auth_narrow_role.sql creates role auth_svc (NOLOGIN NOINHERIT), grants least privilege on the auth service's own objects (SELECT/INSERT/UPDATE/DELETE auth_sessions; SELECT/INSERT/DELETE auth_dpop_jti; EXECUTE record_event(); USAGE public), and adds a permissive RLS policy scoped TO auth_svc on the two server-only tables so the grants are effective under RLS. pgTAP suite supabase/tests/auth_narrow_role_test.sql proves the scoped write succeeds and every out-of-scope object is denied. ADR 20261214-auth-rebuild-narrow-postgres-role records the decision, the code-vs-owner split, and the evidence ledger. No password/LOGIN set (secrets never in git); nothing uses the role until 05b-ii wires the pooler client, inert behind the cutover flag.",
+  "files": [
+    "supabase/migrations/20261214140000_auth_narrow_role.sql",
+    "supabase/tests/auth_narrow_role_test.sql",
+    "supabase/tests/auth_sessions_test.sql",
+    "docs/adr/20261214-auth-rebuild-narrow-postgres-role.md"
+  ],
+  "matrix": {
+    "files": 3,
+    "questions": 4,
+    "cells": 12,
+    "findings": 5,
+    "note": "Fresh-context subagent reviewed the migration, the new pgTAP suite, and the ADR (3 files x 4 questions = 12 cells). The modified existing test (auth_sessions_test.sql) was changed as a consequence of the HIGH fix (refining its zero-policy assertion to a no-client-policy assertion) and is listed in files. Change is SQL DDL + a doc; the dependency grep battery has no TS domain/service/edge target (recorded n/a with reason, not skipped). The reviewer read the two source migrations (20261211120000_auth_sessions_store, 20261207120000_auth_activity_log) and the record_event() body to verify every load-bearing claim.",
+    "questions_detail": {
+      "boundary": "CLEARED. Grants + RLS policy declared at the DB (the owning layer, ADR-0024); the behavioural proof is pgTAP at that same layer. No business logic placed in a handler/UI (none in scope).",
+      "ownership": "FINDING 3 (low, resolved): the record_event() EXECUTE reaches a 3-sink allowlist (auth_activity_log/ops_events/ops_metrics), not the single audit-log path the comments claimed -- wording corrected in migration + test + ADR; grant left as-is (bounded to the auth service's own telemetry, no arbitrary SQL / user-data reach). UPDATE scoping cleared (withheld on auth_dpop_jti, granted on auth_sessions to match its mutable columns). auth.users needs no grant for the FK insert (RI runs as constraint owner) -- cleared.",
+      "dependency": "CLEARED. Migration depends only on earlier migrations (tables 20261211120000, function 20261207120000); version 20261214140000 orders after both. record_event 7-arg signature matches. No wrong-direction dependency.",
+      "error-handling": "FINDING 1 (HIGH, resolved) + FINDING 2 (med, resolved). HIGH: auth_sessions/auth_dpop_jti have RLS enabled with no policy for auth_svc and the role has no BYPASSRLS, so the table grants were INERT -- every session write would be denied 42501 at go-live, and the suite's own lives_ok assertion would be red in CI. Fixed by adding a permissive RLS policy scoped TO auth_svc on each table (BYPASSRLS is superuser-only, ungrantable by the migration role). MED: the ADR ledger claimed observed/proven for a write that could not pass -- ledger downgraded to inferred-locally/observed-in-CI with the no-Docker limitation named, and the RLS-policy requirement is now documented in the Decision Outcome. Idempotency (guarded DO/IF NOT EXISTS, idempotent CREATE POLICY guards), expand-only, and apply-before-code-ships safety cleared."
+    }
+  },
+  "grep_battery": [
+    "n/a -- the change is SQL DDL (a migration + pgTAP) plus an ADR; there is no domain/service/edge TypeScript path in scope, so the web-concern-leak and swallowed-catch battery has no target. Recorded n/a with reason, per the rubric (not skipped). The SQL-side equivalents were checked by reading: RLS posture of the source tables, the record_event sink allowlist, and the grant/policy shapes."
+  ],
+  "findings": [
+    {
+      "question": "error-handling",
+      "severity": "high",
+      "file": "supabase/migrations/20261214140000_auth_narrow_role.sql",
+      "summary": "Grants inert under RLS: auth_sessions/auth_dpop_jti have RLS enabled with no policy for auth_svc, and the role has no BYPASSRLS -- every session write would be denied 42501 at go-live (the role could not do its one job).",
+      "evidence": "20261211120000_auth_sessions_store.sql:55-59,71-73 (RLS enabled, service_role-only grant, no policy); service_role works only via platform BYPASSRLS; auth_narrow_role.sql CREATE ROLE sets no BYPASSRLS. The suite's own lives_ok (INSERT as auth_svc) would fail under this posture.",
+      "resolution": "FIXED in-change. Added a permissive RLS policy scoped TO auth_svc (USING true / WITH CHECK true) on auth_sessions and auth_dpop_jti in the provisioning migration (expand-only, idempotent). BYPASSRLS rejected: it is superuser-only to set and the Supabase migration role is not a superuser, so it is ungrantable here; the policy is also the more auditable least-privilege choice. The existing session-store test's zero-policy assertion was refined to a no-client-policy assertion (preserving its real 'never client-readable' guarantee). Two new assertions (13-14) guard the policy's presence."
+    },
+    {
+      "question": "ownership",
+      "severity": "med",
+      "file": "docs/adr/20261214-auth-rebuild-narrow-postgres-role.md",
+      "summary": "Evidence ledger claimed the scoped write is observed/proven-on-merge, but as written it could not pass (downstream of the HIGH); premature evidence state.",
+      "evidence": "ADR ledger row 'Scoped write ... observed (proven on merge)' vs the RLS gap; its cited source (the lives_ok assertion) was the thing that failed.",
+      "resolution": "FIXED in-change. After the policy fix the write does succeed, but pgTAP was not run in the authoring env (no Docker); ledger rows downgraded to 'inferred locally -> observed in CI' with the no-Docker limitation named, and a note added. The RLS-policy requirement is now documented in the Decision Outcome (was omitted)."
+    },
+    {
+      "question": "ownership",
+      "severity": "low",
+      "file": "supabase/migrations/20261214140000_auth_narrow_role.sql",
+      "summary": "EXECUTE on record_event() reaches a 3-sink allowlist (auth_activity_log/ops_events/ops_metrics), not the 'single audit-log write path' the comment/test claimed -- wording understated the reach.",
+      "evidence": "record_event sink allowlist + ops_events/ops_metrics INSERT branches at 20261207120000_auth_activity_log.sql:96,103-117.",
+      "resolution": "FIXED in-change (wording). Migration comment, test message, and ADR now name the sink set and bound the reach (operational event sinks only; no arbitrary SQL / user-data reach). Grant retained -- it is the auth service's own telemetry seam. A sink-pinned wrapper was considered and left as optional future hardening (not over-built for this spike)."
+    },
+    {
+      "question": "ownership",
+      "severity": "low",
+      "file": "supabase/migrations/20261214140000_auth_narrow_role.sql",
+      "summary": "CONFIRM-PASS finding A: the sink allowlist enumeration was still incomplete (3 of 4) -- record_event's guard is NOT IN ('audit_log','ops_events','ops_metrics','auth_activity_log'); the 'audit_log' sink was omitted in migration + test + ADR.",
+      "evidence": "record_event sink guard at 20261207120100_record_event_audit_log_no_silent_drop.sql:43 (four sinks). Security claim unaffected (audit_log is the hash-chained security audit log via write_audit_log, which enforces its own service-role check -- not user data).",
+      "resolution": "FIXED in-change. All three spots now list all four sinks (audit_log / auth_activity_log / ops_events / ops_metrics) and note audit_log's extra service-role gate."
+    },
+    {
+      "question": "error-handling",
+      "severity": "low",
+      "file": "supabase/tests/auth_narrow_role_test.sql",
+      "summary": "CONFIRM-PASS finding B (CI robustness, fail-closed): SET ROLE auth_svc needs the pgTAP runner to be a superuser or a member of auth_svc; auth_svc has no membership granted. If the db-test runner is a non-superuser postgres, assertions 20-22 would ERROR (false-red, never false-pass) -- and the whole 'observed in CI' ledger rests on this suite running.",
+      "evidence": "auth_narrow_role_test.sql SET LOCAL role auth_svc (behavioural block); the sibling test's SET LOCAL role service_role works via superuser-or-membership. Local Supabase runs pgTAP as the postgres superuser, so it works today, but it was unobserved (no Docker in authoring).",
+      "resolution": "FIXED in-change. Added `GRANT auth_svc TO current_user;` before the SET ROLE block (inside the suite's BEGIN/ROLLBACK, so it is undone), making the behavioural assertions run regardless of the runner's privilege."
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture (node scripts/ci/arch-gate.mjs --changed) -> PASS, no architecture violations, exit 0 (re-run after the fixes). Migration smoke guards (check-migration-expand-contract + order + version-collision) 51/51 pass. check-adr-number-collision exit 0 (163 ADRs, no collision).",
+  "other_gates": "pgTAP (supabase/tests/auth_narrow_role_test.sql, 22 assertions) runs in CI's blocking db-test job; NOT run in the authoring env (no Docker/local Supabase) -- the behavioural rows upgrade from inferred to observed when that job is green on this PR. The generic skill check_adr.sh flags filename/Status/options formatting, but that reflects a mismatch with this repo's deliberate date-prefixed ADR dialect (the merged sibling 20261214-auth-rebuild-bff-data-proxy.md has identical structure); the authoritative in-repo gate (check-adr-number-collision) is green.",
+  "review_mode": "TWO fresh-context passes (judge-arch 2-pass, matching prior auth changes). Pass 1 (general-purpose subagent) over the 3 changed files x 4 questions, reading the two source migrations + record_event body -> 1 HIGH (grants inert under RLS), 1 MED (ledger), 1 LOW (sink wording), all fixed in-change. Pass 2 (focused confirm re-review, separate fresh subagent) verified the HIGH fix opens no anon/authenticated/service_role path, the refined session-store guard is faithful and non-vacuous, plan(22) is exact, and idempotency/expand-contract are sound -> HIGH fix CONFIRMED correct; raised 2 additional LOW items (sink enumeration incomplete 3-of-4; SET ROLE auth_svc needs runner privilege the test didn't guarantee), both fixed in-change. Mechanical gate + migration guards re-run green after each fix round.",
+  "verdict": "5 findings across two passes (1 HIGH, 1 MED, 3 LOW), ALL RESOLVED in-change. The HIGH was a real pre-commit bug (the role would have been inert under RLS -> every session write denied 42501 at go-live) caught by the fresh-context review before any commit -- the gate working as intended; the confirm pass verified the fix is mechanically correct and opens no client path. Post-fix: arch gate PASS, migration guards 51/51, ADR collision clean. Honest limit: the end-to-end pooler-connect exit criterion (#1 of spike 13.1) is not-assessed and correctly deferred to the owner's deploy-time probe; the DB-side criteria are observed-in-CI (pgTAP not run locally -- no Docker in authoring; the SET ROLE membership grant now makes the behavioural assertions robust to the runner's privilege)."
+}

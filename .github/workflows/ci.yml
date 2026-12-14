@@ -193,6 +193,21 @@ jobs:
       - name: Guard — no back-dated migrations (order vs base)
         run: node scripts/ci/check-migration-order.mjs
 
+      # pgTAP role-self-grant guard — a test that does `GRANT <role> TO current_user` (to force a
+      # SET ROLE) TERMINATES the Postgres backend: the db-test cluster drops into recovery mode and
+      # ALL pgTAP suites fail at once. On 2026-12-14 one such line in auth_narrow_role_test.sql
+      # reddened the whole db-test gate. The runner is already superuser, so SET LOCAL ROLE alone
+      # reaches any role — this blocks the self-grant pattern statically, before db-test even runs.
+      - name: Guard — no role self-grant in pgTAP tests
+        run: node scripts/ci/check-pgtap-no-role-self-grant.mjs
+
+      # pgTAP SET ROLE guard — a test may only SET ROLE to a role the db-test runner can assume (the seeded
+      # anon/authenticated/service_role, or none). SET ROLE to a brand-new custom role (e.g. auth_svc) is
+      # denied at runtime (42501 permission denied to set role), aborts the plan, and reddens db-test. Prove
+      # a custom role's grants statically (has_table_privilege / pg_policies) instead. Caught before db-test.
+      - name: Guard — pgTAP SET ROLE only to a runner-assumable role
+        run: node scripts/ci/check-pgtap-set-role-assumable.mjs
+
       # ADR-number guard — two ADRs sharing a number is the same collision class
       # (parallel PRs each grab "next number"). 0009/0013/0014/0016 already doubled
       # because nothing guarded it; this blocks NEW collisions (0013/0014/0016 are
