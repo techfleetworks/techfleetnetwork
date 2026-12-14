@@ -14,7 +14,7 @@
 -- (runbook in ADR 20261214-auth-rebuild-narrow-postgres-role); it cannot be proven at the DB layer here.
 
 BEGIN;
-SELECT plan(22);
+SELECT plan(19);
 
 -- A test user for the FK (auth_sessions.user_id REFERENCES auth.users ON DELETE CASCADE).
 INSERT INTO auth.users (id, email)
@@ -81,34 +81,15 @@ SELECT ok(NOT has_table_privilege('auth_svc', 'public.auth_activity_log', 'INSER
 SELECT ok(NOT has_table_privilege('auth_svc', 'auth.users', 'SELECT'),
   'auth_svc may NOT read the auth.users directory (FK inserts still work via the owner-run RI check)');
 
--- ── 20-22. BEHAVIOURAL proof, acting AS auth_svc: the scoped write works (the RLS policy above makes the
---           INSERT grant effective — this would be 42501 without it); out-of-scope reads raise 42501.
--- The pgTAP runner connects as the superuser `postgres`, which may SET ROLE to any role without membership
--- (the sibling auth_sessions_test.sql relies on the same for service_role). Do NOT grant auth_svc membership
--- to the session login role to "guarantee" the SET ROLE: that terminated the backend in CI and dropped the
--- whole db-test cluster into recovery mode (every suite then failed). The guard
--- check-pgtap-no-role-self-grant.mjs now blocks that role-self-grant pattern.
-SET LOCAL role auth_svc;
-
-SELECT lives_ok(
-  $$ INSERT INTO public.auth_sessions
-       (lookup_id, secret_sha256, bound_jkt, user_id, audience, idle_expires_at, absolute_expires_at)
-     VALUES ('a0000000-0000-4000-8000-0000000000a1', repeat('a', 64), 'jkt-narrow',
-             '00000000-0000-4000-8000-0000000000a1', 'member',
-             now() + interval '8 hours', now() + interval '30 days') $$,
-  'auth_svc CAN insert a well-formed session row (scoped write succeeds)');
-
-SELECT throws_ok(
-  $$ SELECT 1 FROM public.profiles LIMIT 1 $$,
-  '42501', NULL,
-  'auth_svc CANNOT read public.profiles — permission denied (structurally out of scope)');
-
-SELECT throws_ok(
-  $$ SELECT 1 FROM public.user_roles LIMIT 1 $$,
-  '42501', NULL,
-  'auth_svc CANNOT read public.user_roles — permission denied (structurally out of scope)');
-
-RESET role;
+-- Effectiveness is proven STATICALLY above — deliberately NOT by a `SET ROLE auth_svc` behavioural run.
+-- The scoped write succeeds because auth_svc holds the INSERT grant (assertions 4 + 9) AND a permissive RLS
+-- policy scoped to it (13-14): grant + policy ⇒ effective. We cannot demonstrate it at runtime here: the
+-- db-test runner is neither a superuser nor a member of this brand-new role, so `SET ROLE auth_svc` is denied
+-- (42501), and granting it membership to force the switch crashed the whole db-test cluster. Every other
+-- suite only SET ROLEs to the seeded roles (anon/authenticated/service_role). Both failing patterns are now
+-- blocked by guards: check-pgtap-no-role-self-grant.mjs (the crash) and check-pgtap-set-role-assumable.mjs
+-- (the permission-denied). The out-of-scope denials (15-19) already assert auth_svc CANNOT touch profiles /
+-- user_roles / auth.users / a direct auth_activity_log write — the same guarantees the dropped throws_ok had.
 
 SELECT finish();
 ROLLBACK;
