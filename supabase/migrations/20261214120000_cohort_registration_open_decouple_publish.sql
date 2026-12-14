@@ -40,13 +40,11 @@ SET search_path = public
 AS $$
 DECLARE
   v_owner uuid;
-  v_class uuid;
-  v_old public.cohort_registration_status;
   v_publish_status public.cohort_status;
   v_end_date date;
 BEGIN
-  SELECT c.owner_user_id, co.class_id, co.registration_status, co.status, co.end_date
-    INTO v_owner, v_class, v_old, v_publish_status, v_end_date
+  SELECT c.owner_user_id, co.status, co.end_date
+    INTO v_owner, v_publish_status, v_end_date
     FROM public.cohorts co
     JOIN public.classes c ON c.id = co.class_id
    WHERE co.id = p_cohort_id;
@@ -73,17 +71,13 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
+  -- The audit row is written by trg_cohort_registration_audit (the single writer for every path,
+  -- 20261126094000). The RPC does NOT self-audit — doing so double-counts (the trigger fires on the
+  -- UPDATE below). This CREATE OR REPLACE preserves that; it only changes the guard predicate above.
   UPDATE public.cohorts
      SET registration_status = p_status,
          updated_at = now()
    WHERE id = p_cohort_id;
-
-  INSERT INTO public.class_audit(
-    entity_type, entity_id, class_id, actor_user_id, action, from_status, to_status, reason
-  )
-  VALUES (
-    'cohort', p_cohort_id, v_class, auth.uid(), 'set_registration_status', v_old::text, p_status::text, NULL
-  );
 END$$;
 
 -- Grants unchanged by CREATE OR REPLACE, re-asserted for clarity: authenticated only, owner-or-admin

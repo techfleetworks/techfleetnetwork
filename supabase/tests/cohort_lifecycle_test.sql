@@ -1,8 +1,8 @@
 -- pgTAP: the born-published cohort lifecycle + the registration-open invariant enforced at the TABLE
 -- (ADR 20261126-cohorts-born-published). Run: `supabase db test`. Proves the structural floors:
 --   * a new cohort is born 'published' with published_at set (no separate publish step);
---   * register_now/live is rejected on a draft or ended cohort by a RAW table UPDATE (not only the RPC),
---     and allowed on a published, future cohort;
+--   * register_now/live is ALLOWED on a non-terminal (draft included) future cohort by a RAW table
+--     UPDATE, and rejected on an ended cohort — publish is no longer a gate (ADR 20261214);
 --   * draft -> published is a legal single-step transition;
 --   * submit_class_for_review refuses a non-draft class (the Submit bug, now impossible);
 --   * an owner can edit their own PUBLISHED cohort (RLS widened).
@@ -30,7 +30,7 @@ VALUES ('11111111-0000-0000-0000-000000000000', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaa
         'basic_training', 'Lifecycle Test Class', 'lifecycle-test-class',
         'A class for the cohort-lifecycle pgTAP suite.', 'published');
 
--- Draft cohort A (invariant-reject), draft cohort B (publish test), published-future C, published-ended D.
+-- Draft cohort A (now openable via raw UPDATE), draft cohort B (publish test), published-future C, published-ended D.
 INSERT INTO public.cohorts (id, class_id, label, start_date, end_date, timezone, registration_url, status, registration_status)
 VALUES
   ('88888888-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000000',
@@ -60,11 +60,12 @@ SELECT isnt(
   (SELECT published_at FROM public.cohorts WHERE id = 'b0b0b0b0-0000-0000-0000-000000000000'),
   NULL, 'published_at is auto-set on a born-published cohort');
 
--- ── 3. The invariant at the TABLE: a raw UPDATE cannot open registration on a draft cohort ──
-SELECT throws_ok(
+-- ── 3. Publish-decoupled (ADR 20261214): a raw UPDATE CAN now open registration on a DRAFT, future
+--        cohort — publish is no longer a gate. (The table-level rejection of a hidden cohort is still
+--        proven by test 7 below, on an ENDED cohort.) ──
+SELECT lives_ok(
   $$ UPDATE public.cohorts SET registration_status = 'register_now' WHERE id = '88888888-0000-0000-0000-000000000000' $$,
-  '23514', NULL,
-  'a RAW table UPDATE cannot set register_now on a draft cohort (invariant is at the table, not just the RPC)');
+  'a RAW table UPDATE can set register_now on a draft, future cohort (publish decoupled, ADR 20261214)');
 
 -- ── 4. …but it IS allowed on a published, future cohort ──
 SELECT lives_ok(
