@@ -23,15 +23,17 @@ import type { SessionRefusalReason } from "../domain/session/session-reason";
 import type { SessionAudience } from "../domain/session/session-lifetime";
 import { advanceIdleDeadline, isExpired } from "../domain/session/session-lifetime";
 import { parseReference, constantTimeEqual } from "../domain/session/session-reference";
-import { validateDpopClaims } from "../domain/dpop/dpop-proof";
+import { validateDpopClaims, nonceIfFresh } from "../domain/dpop/dpop-proof";
 
 export interface VerifySessionDeps {
   store: SessionStorePort;
   dpop: DpopVerifyPort;
   nowMs: () => number;
-  /** From the DPoP registry settings (proofClockSkewMs, proofMaxAgeMs). */
+  /** From the DPoP registry settings (proofClockSkewMs, proofMaxAgeMs, nonceLifetimeMs). */
   clockSkewMs: number;
   proofMaxAgeMs: number;
+  /** The server-nonce lifetime: a stored nonce older than this is treated as absent (re-handshake). */
+  nonceLifetimeMs: number;
 }
 
 export interface VerifySessionInput {
@@ -42,15 +44,20 @@ export interface VerifySessionInput {
   /** The actual request method + target URI the proof must match. */
   method: string;
   url: string;
-  /** Nonce policy for this operation. */
+  /**
+   * Whether this operation requires a fresh server nonce (true for verify/revoke; false only for the first
+   * `create` proof, which binds the key before any nonce exists). The EXPECTED nonce is NOT an input: it is
+   * resolved here from the session row the command already reads, so the nonce-freshness policy and the one
+   * row read live in a single layer (ADR 20261213 — the rejected alternative was to pre-read the row in the
+   * orchestration and pass the nonce in, which doubles the read and splits the policy).
+   */
   requireNonce: boolean;
-  expectedNonce: string | null;
 }
 
 export interface ActiveSession {
   userId: string;
   audience: SessionAudience;
-  /** The advanced idle deadline (the edge persists it via touchIdle). */
+  /** The advanced idle deadline; the orchestration persists it in the single post-verify row write. */
   idleExpiresAtMs: number;
 }
 
@@ -109,13 +116,22 @@ export async function verifySession(
   if (!input.proof) return refuse("dpop_invalid_proof");
   const claims = await deps.dpop.decodeAndVerify(input.proof);
   if (!claims) return refuse("dpop_invalid_proof");
+  // The expected nonce is the one this session was last issued, but only if still within its lifetime
+  // (RFC 9449 §8). A missing or stale nonce resolves to null → with requireNonce the claim check refuses
+  // `dpop_nonce_required`, and the orchestration issues a fresh nonce for the retry.
+  const expectedNonce = nonceIfFresh(
+    session.lastNonce,
+    session.lastNonceAtMs,
+    now,
+    deps.nonceLifetimeMs
+  );
   const claimCheck = validateDpopClaims(claims, {
     method: input.method,
     url: input.url,
     boundJkt: session.boundJkt,
     nowMs: now,
     requireNonce: input.requireNonce,
-    expectedNonce: input.expectedNonce,
+    expectedNonce,
     clockSkewMs: deps.clockSkewMs,
   });
   if (isErr(claimCheck)) return refuse(claimCheck.error);
@@ -129,18 +145,12 @@ export async function verifySession(
   if (jtiOutcome === "replay") return refuse("dpop_replay");
   if (jtiOutcome === "unavailable") return CANNOT_VERIFY;
 
-  // 8) Advance idle (best-effort). The session is already proven valid, so this write must NEVER fail the
-  //    verify. The orchestration owns that guarantee rather than trusting each adapter not to reject: a
-  //    rejecting touchIdle is caught here so no throw crosses the boundary (ADR 20261208) and a valid
-  //    session can never become a 500/cannot_verify. The worst case is an idle deadline that is a little
-  //    short, which only re-auths sooner (proven by VS-011).
+  // 8) Compute the advanced idle deadline and RETURN it. The command performs NO `auth_sessions` write:
+  //    the orchestration folds this idle advance and the nonce rotation into ONE best-effort UPDATE on the
+  //    row (ADR 20261213 — one hot-row write per verify). That write is best-effort by the same fail-safe
+  //    logic that governed the old touchIdle: it must NEVER turn an already-valid verify into a
+  //    cannot_verify; the worst case is a slightly short idle deadline (re-auth sooner) or an un-rotated
+  //    nonce (the next request re-handshakes). The guarantee now lives where the write lives (index.ts).
   const idleExpiresAtMs = advanceIdleDeadline(session.audience, now, session.absoluteExpiresAtMs);
-  try {
-    await deps.store.touchIdle(session.lookupId, idleExpiresAtMs);
-  } catch {
-    // Non-critical: the idle advance is a convenience, not a correctness invariant. Report nothing to the
-    // caller (the verify succeeded); the adapter is responsible for its own error telemetry.
-  }
-
   return ok({ userId: session.userId, audience: session.audience, idleExpiresAtMs });
 }

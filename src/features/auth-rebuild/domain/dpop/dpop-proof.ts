@@ -60,6 +60,24 @@ function isNonEmptyString(v: unknown): v is string {
 }
 
 /**
+ * Resolve the nonce a verify should EXPECT from the session's stored nonce state (RFC 9449 §8: a server
+ * nonce has a lifetime). The stored nonce counts only if one exists AND was issued within `nonceLifetimeMs`.
+ * A missing or stale nonce resolves to `null`, which — with `requireNonce` — makes `validateDpopClaims`
+ * refuse `dpop_nonce_required`, so the server re-issues a fresh nonce and the client retries. Pure: the
+ * freshness WINDOW is the only policy here; the nonce VALUE equality check stays in `validateDpopClaims`.
+ */
+export function nonceIfFresh(
+  lastNonce: string | null,
+  lastNonceAtMs: number | null,
+  nowMs: number,
+  nonceLifetimeMs: number
+): string | null {
+  if (lastNonce === null || lastNonceAtMs === null) return null;
+  if (nowMs - lastNonceAtMs > nonceLifetimeMs) return null;
+  return lastNonce;
+}
+
+/**
  * Validate the proof's claims against the request. Returns the accepted `jti` (for the replay cache) or
  * the single closed refusal reason. Checks are ordered so the most structural failure wins; each returns
  * a typed reason (never throws), so the caller reports it to the audit log and refuses the request.

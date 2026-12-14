@@ -75,8 +75,10 @@ store instead of inventing one.
   needs provisioned secrets and a role that does not yet exist, so it is an infra prerequisite tracked with
   S-secrets, not run in this build. The store code uses the existing `getAdminClient()` seam; swapping to
   the narrow role is a deploy-time credential change, not a code change to this logic. `[not-assessed → observed when the role is provisioned and an edge function connects as it]`
-- **P2 — non-extractable `ECDSA P-256` key in IndexedDB across the support matrix (D-43/B4)** is owed a
-  Playwright prototype; recorded in ADR 20261118's ledger. `[not-assessed → observed by the cross-engine prototype]`
+- **P2 — non-extractable `ECDSA P-256` key in IndexedDB across the support matrix (D-43/B4)** is now
+  **`observed` (2026-12-13)**: the `prototypes/dpop-key-storage/` Playwright spike passed on Chromium,
+  Firefox, WebKit, and Pixel 7 / iPhone 14 emulation (`all_ok: true`); recorded in ADR 20261118's ledger.
+  This unblocks the 05a-ii WebCrypto device-key work. `[observed: node prototypes/dpop-key-storage/run-spike.mjs, exit 0, 2026-12-13]`
 
 ## Delivery (two slices)
 

@@ -1,8 +1,10 @@
 /**
  * session-store.port — the SERVER-side contract the BFF uses to read and update the session store
  * (ADR 20261211-auth-rebuild-session-store). Distinct from `session.port.ts`, which is the CLIENT's view
- * of its own session (verify/refresh). This one is what the edge `auth-session` function needs: fetch a
- * row by its lookup id, record a DPoP `jti` for replay detection, revoke, and advance the idle deadline.
+ * of its own session (verify/refresh). This is the VERIFY command's read contract: fetch a row by its
+ * lookup id and record a DPoP `jti` for replay detection. The post-verify row write (idle advance + nonce
+ * rotation, folded into ONE UPDATE) and create/revoke belong to the orchestration's wider store adapter —
+ * not this validation port, which performs no `auth_sessions` write.
  *
  * Every method returns a KNOWN fact or an explicit `unavailable` — a transport failure is surfaced as
  * `unavailable`, never as "not found" or "revoked", so the verify command can keep the fail-safe (a store
@@ -24,6 +26,10 @@ export interface StoredSession {
   absoluteExpiresAtMs: number;
   /** A non-null value is a positive revocation (terminal). null = not revoked. */
   revokedAtMs: number | null;
+  /** The DPoP server nonce last issued for this session (RFC 9449 §8), or null if none issued yet. */
+  lastNonce: string | null;
+  /** When `lastNonce` was issued (epoch ms), for the freshness window; null iff `lastNonce` is null. */
+  lastNonceAtMs: number | null;
 }
 
 export type SessionLookup =
@@ -41,6 +47,4 @@ export interface SessionStorePort {
    * failing closed — it never accepts a proof whose replay status is unknown).
    */
   recordJtiIfNew(jti: string, expiresAtMs: number): Promise<JtiRecord>;
-  /** Advance the idle deadline after activity. Best-effort; a failure must not fail the verify. */
-  touchIdle(lookupId: string, idleExpiresAtMs: number): Promise<void>;
 }

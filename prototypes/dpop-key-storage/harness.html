@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>P2 — DPoP non-extractable device-key spike</title>
+  </head>
+  <body>
+    <h1>DPoP device-key storage spike</h1>
+    <pre id="out">running…</pre>
+    <script type="module">
+      // P2 (ADR 20261118 / B1+DPoP Spec, blocker B4 / spike S-dpop): can a browser
+      // hold a non-extractable ECDSA P-256 private key in IndexedDB, survive a reload,
+      // and sign a DPoP proof — while still exposing the PUBLIC key as a JWK (needed for
+      // the proof `jwk` header and the `jkt` thumbprint the BFF binds the session to)?
+      //
+      // This file is a THROWAWAY build-time spike (not production code). It is driven by
+      // dpop-key-storage.spec.ts across Chromium/Firefox/WebKit + mobile emulation.
+
+      const DB = "dpop-spike";
+      const STORE = "keys";
+      const ID = "device-key";
+
+      function idbOpen() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      function idbPut(db, key, value) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, "readwrite");
+          tx.objectStore(STORE).put(value, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+      function idbGet(db, key) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, "readonly");
+          const r = tx.objectStore(STORE).get(key);
+          r.onsuccess = () => resolve(r.result);
+          r.onerror = () => reject(r.error);
+        });
+      }
+
+      // RFC 7638 JWK thumbprint (SHA-256, base64url) over the EC public key's
+      // canonical members {crv,kty,x,y} — the `jkt` the session is bound to.
+      function b64url(bytes) {
+        let s = "";
+        for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+        return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+      async function jkt(publicJwk) {
+        const canonical = JSON.stringify({
+          crv: publicJwk.crv,
+          kty: publicJwk.kty,
+          x: publicJwk.x,
+          y: publicJwk.y,
+        });
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+        return b64url(digest);
+      }
+
+      async function run() {
+        const r = {
+          engine: navigator.userAgent,
+          secureContext: window.isSecureContext,
+          hasSubtle: !!(window.crypto && crypto.subtle),
+          hasIndexedDB: !!window.indexedDB,
+        };
+        if (!r.hasSubtle || !r.hasIndexedDB) {
+          r.ok = false;
+          r.reason = "missing WebCrypto or IndexedDB";
+          return r;
+        }
+
+        // 1. Generate ECDSA P-256, private key NON-extractable.
+        const pair = await crypto.subtle.generateKey(
+          { name: "ECDSA", namedCurve: "P-256" },
+          /* extractable */ false,
+          ["sign", "verify"]
+        );
+        r.privateExtractable = pair.privateKey.extractable; // expect false
+        r.publicExtractable = pair.publicKey.extractable; // expect true (spec forces public extractable)
+
+        // 2. Persist the whole CryptoKeyPair in IndexedDB (structured clone of CryptoKey).
+        const db = await idbOpen();
+        await idbPut(db, ID, pair);
+        db.close();
+
+        // 3. Re-open the DB (fresh handle, as a reload would) and read the key back.
+        const db2 = await idbOpen();
+        const loaded = await idbGet(db2, ID);
+        db2.close();
+        r.roundTripped = !!(loaded && loaded.privateKey && loaded.publicKey);
+        r.loadedPrivateType = loaded?.privateKey?.type;
+        r.loadedPrivateExtractable = loaded?.privateKey?.extractable;
+
+        // 4. The public key must still export as JWK (DPoP `jwk` header + jkt). Load-bearing.
+        const publicJwk = await crypto.subtle.exportKey("jwk", loaded.publicKey);
+        r.publicJwkExported = publicJwk.kty === "EC" && publicJwk.crv === "P-256" && !!publicJwk.x;
+        r.jkt = await jkt(publicJwk);
+
+        // 5. The private key must NOT export (non-extractable). Both pkcs8 and jwk must throw.
+        r.privatePkcs8Blocked = await exportThrows("pkcs8", loaded.privateKey);
+        r.privateJwkBlocked = await exportThrows("jwk", loaded.privateKey);
+
+        // 6. Sign a DPoP-shaped payload with the loaded private key, verify with the public key.
+        const payload = new TextEncoder().encode(
+          JSON.stringify({ htm: "POST", htu: "https://www.techfleet.network/auth-session", jti: "spike", iat: 0 })
+        );
+        const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, loaded.privateKey, payload);
+        r.signatureBytes = sig.byteLength;
+        r.verified = await crypto.subtle.verify(
+          { name: "ECDSA", hash: "SHA-256" },
+          loaded.publicKey,
+          sig,
+          payload
+        );
+        // A tampered payload must NOT verify (sanity on the verifier).
+        const tampered = new TextEncoder().encode("tampered");
+        r.tamperRejected = !(await crypto.subtle.verify(
+          { name: "ECDSA", hash: "SHA-256" },
+          loaded.publicKey,
+          sig,
+          tampered
+        ));
+
+        r.ok =
+          r.privateExtractable === false &&
+          r.roundTripped === true &&
+          r.loadedPrivateExtractable === false &&
+          r.publicJwkExported === true &&
+          typeof r.jkt === "string" &&
+          r.jkt.length > 0 &&
+          r.privatePkcs8Blocked === true &&
+          r.privateJwkBlocked === true &&
+          r.signatureBytes > 0 &&
+          r.verified === true &&
+          r.tamperRejected === true;
+        return r;
+      }
+
+      async function exportThrows(fmt, key) {
+        try {
+          await crypto.subtle.exportKey(fmt, key);
+          return false; // exported — the key was extractable (FAIL)
+        } catch {
+          return true; // threw — non-extractable as required
+        }
+      }
+
+      run()
+        .then((r) => {
+          window.__DPOP_SPIKE__ = r;
+          document.getElementById("out").textContent = JSON.stringify(r, null, 2);
+        })
+        .catch((e) => {
+          window.__DPOP_SPIKE__ = { ok: false, error: String(e && e.stack ? e.stack : e) };
+          document.getElementById("out").textContent = JSON.stringify(window.__DPOP_SPIKE__, null, 2);
+        });
+    </script>
+  </body>
+</html>

@@ -13,7 +13,7 @@
 --     fresh ones.
 
 BEGIN;
-SELECT plan(19);
+SELECT plan(23);
 
 -- A test user for the FK (ON DELETE CASCADE from auth.users).
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-000000000001', 'sess-test@example.com');
@@ -106,6 +106,22 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::int FROM public.auth_dpop_jti WHERE jti = 'jti-fresh'), 1,
   'prune keeps the fresh jti');
+
+-- ── 19-22. DPoP server-nonce state (20261213120000, expand-only): columns exist, are server-only
+-- and bounded. The nonce is per-session state the server rotates on each verify; it must never be
+-- client-reachable (it rides the same deny-all RLS + no-grant as the rest of the row) and is length-capped.
+SELECT has_column('public', 'auth_sessions', 'last_nonce',    'auth_sessions.last_nonce column exists (server nonce state)');
+SELECT has_column('public', 'auth_sessions', 'last_nonce_at', 'auth_sessions.last_nonce_at column exists');
+SET LOCAL role service_role;
+SELECT lives_ok(
+  $$ UPDATE public.auth_sessions SET last_nonce = 'nonce-abc123', last_nonce_at = now()
+     WHERE lookup_id = '10000000-0000-4000-8000-000000000001' $$,
+  'service_role can rotate the per-session DPoP nonce');
+RESET role;
+SELECT throws_ok(
+  $$ UPDATE public.auth_sessions SET last_nonce = repeat('z', 129)
+     WHERE lookup_id = '10000000-0000-4000-8000-000000000001' $$,
+  '23514', NULL, 'a last_nonce longer than 128 chars is rejected (bounded nonce state)');
 
 SELECT finish();
 ROLLBACK;

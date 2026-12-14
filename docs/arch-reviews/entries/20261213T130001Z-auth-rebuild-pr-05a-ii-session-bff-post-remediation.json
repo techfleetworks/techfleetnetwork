@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-13",
+  "ref": "feat/auth-rebuild-session-bff (vs origin/main)",
+  "scope": "ADDENDUM to the PR 05a-ii review earlier today. The FULL-REPO arch-gate smoke (arch-gate.smoke AG-007) and check-edge-audit-wrapper-coverage surfaced two violations that `arch-gate --changed` MISSED because the new index.ts is still UNTRACKED (git diff, which --changed uses, excludes untracked files). Both fixed + re-verified; this also fully closes the earlier F5 advisory.",
+  "files": ["supabase/functions/auth-session/index.ts"],
+  "matrix": {
+    "files": 1,
+    "questions": 4,
+    "cells": 4,
+    "findings": 2,
+    "note": "Single file re-reviewed for the two mechanical violations. Boundary (both findings): the respond() helper hand-rolled `new Response(JSON.stringify(...))` instead of composing _shared/http.ts (arch-gate rule 'edge handlers must not hand-roll responses'); and withAuditWrapper was assigned to an exported const rather than wrapping the Deno.serve entrypoint directly (the audit-coverage guard cannot confirm the entrypoint is audited through the indirection). Both are boundary/compose-the-owner fixes, no logic/ownership/dependency/error-handling change; the four-questions verdict from the main review stands.",
+    "questions_detail": {
+      "boundary": "FIXED: respond() now composes jsonResponse(body,status) from _shared/http.ts then appends only the response-only headers (Expose-Headers, Set-Cookie, DPoP-Nonce, WWW-Authenticate) via the Headers API; and Deno.serve(withAuditWrapper(FN, route)) wraps the entrypoint directly so no request runs unaudited.",
+      "ownership": "n/a - no data write changed.",
+      "dependency": "unchanged - composes _shared (the correct direction), no new coupling.",
+      "error-handling": "unchanged - same fail-safe mapping; jsonResponse copies jsonHeaders into a fresh Headers instance so header mutation never touches the shared object."
+    }
+  },
+  "grep_battery": [
+    "node scripts/ci/arch-gate.mjs (FULL repo, not --changed) -> was FAIL 1 (index.ts:96 new Response(JSON.stringify), 851 waived); after fix -> PASS 0 violations.",
+    "node scripts/ci/check-edge-audit-wrapper-coverage.mjs -> was 1 violation (auth-session entrypoint wrap not confirmable); after fix -> OK 129/129."
+  ],
+  "findings": [
+    {
+      "id": "F6",
+      "question": "boundary",
+      "severity": "med",
+      "file": "supabase/functions/auth-session/index.ts",
+      "summary": "respond() hand-rolled `new Response(JSON.stringify(body), {headers})` instead of composing _shared/http.ts jsonResponse (scoped edge rule + arch-gate 'no hand-rolled responses'). --changed missed it (file untracked, excluded from git diff); the full-repo arch-gate caught it.",
+      "evidence": "node scripts/ci/arch-gate.mjs -> index.ts:96. After fix PASS.",
+      "resolution": "FIXED: respond() composes jsonResponse(body,status), then sets Expose-Headers/Set-Cookie/DPoP-Nonce/WWW-Authenticate on the returned Headers. Also resolves prior advisory F5 (Expose-Headers now on the composed response)."
+    },
+    {
+      "id": "F7",
+      "question": "boundary",
+      "severity": "med",
+      "file": "supabase/functions/auth-session/index.ts",
+      "summary": "withAuditWrapper was bound to `export const handler` and Deno.serve(handler) called it indirectly; check-edge-audit-wrapper-coverage cannot confirm the ENTRYPOINT is audited through the indirection (an inner handler could be wrapped while the top-level runs raw).",
+      "evidence": "node scripts/ci/check-edge-audit-wrapper-coverage.mjs -> 1 violation. After fix OK 129/129.",
+      "resolution": "FIXED: Deno.serve(withAuditWrapper(FN, route)) wraps the entrypoint directly (route is the raw handler); nothing imports the former export."
+    }
+  ],
+  "advisories_fixed": ["F5 now fully resolved (respond composes jsonResponse)"],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs (FULL repo) -> PASS, 2136 files, 0 violations (851 waived). check-edge-audit-wrapper-coverage -> OK 129/129.",
+  "other_gates": "deno-check exit 0; eslint exit 0; prettier --write applied to index.ts; vitest arch-gate.smoke + edge-audit-wrapper-coverage.smoke 31/31. Full `npm run test` on this LOADED Windows box times out several slow shell-out/UI smoke tests at 15s (typecheck-gate, UserAdminPage, check-auth-warn-snapshot[240s], check-erasure-completeness) -- all PASS in isolation with a generous timeout. One pre-existing, git-clean, auth-unrelated test (llm-arch-review.smoke) fails to COLLECT with a vitest module-load SyntaxError locally (script passes node --check); CI (Linux) is authoritative per CLAUDE.md.",
+  "review_mode": "in-context re-review of the single file for the two mechanical gate violations the full-repo scan surfaced; re-verified by re-running both guards + their smoke tests.",
+  "verdict": "PASS after remediation -- 2 boundary findings (F6, F7) FIXED + re-verified; F5 fully resolved. Full-repo arch-gate + audit-wrapper now green."
+}
