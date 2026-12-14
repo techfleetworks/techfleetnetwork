@@ -57,6 +57,15 @@ describe("check-arch-review-log guard (smoke)", () => {
     expect(runGuard(r)).toBe(1);
   });
 
+  it("LOG-002b: FLAGS a trivially-renamed shared append file (forbid is by SHAPE, not one path)", () => {
+    // A re-created log.ndjson / reviews.jsonl re-opens the SAME class — the guard must catch it.
+    const r = guardFixture({
+      [`docs/arch-reviews/entries/${NAME}`]: entry("a change", ["src/a.ts"]),
+      "docs/arch-reviews/reviews.ndjson": entry("sneaky", ["src/a.ts"]),
+    });
+    expect(runGuard(r)).toBe(1);
+  });
+
   it("LOG-003: FLAGS an entry missing a required field (malformed)", () => {
     const bad =
       JSON.stringify({ date: "2026-12-13", ref: "b", scope: "x", files: ["src/a.ts"] }) + "\n"; // no matrix/findings/verdict
@@ -68,6 +77,13 @@ describe("check-arch-review-log guard (smoke)", () => {
     // A bad name means the ledger cannot be read as entries — fail closed, not a soft pass.
     const r = guardFixture({
       "docs/arch-reviews/entries/not-a-stamp.json": entry("x", ["src/a.ts"]),
+    });
+    expect(runGuard(r)).toBe(2);
+  });
+
+  it("LOG-004b: fails CLOSED (exit 2) on an entry whose stamp is not a real UTC instant", () => {
+    const r = guardFixture({
+      "docs/arch-reviews/entries/99999999T999999Z-fake.json": entry("x", ["src/a.ts"]),
     });
     expect(runGuard(r)).toBe(2);
   });

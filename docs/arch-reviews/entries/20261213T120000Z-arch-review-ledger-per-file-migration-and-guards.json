@@ -1,13 +1,11 @@
 {
   "date": "2026-12-13",
   "ref": "infra/arch-review-per-file (vs origin/main)",
-  "scope": "Arch-review ledger migration to one-file-per-entry + forbid-log.jsonl guard + advisory coverage gate (ADR 20261213). CI/dev-infra only; no product code, schema, or auth logic.",
+  "scope": "Arch-review ledger migration to one-file-per-entry + forbid shared-append SHAPE guard (ADR 20261213). Acute fix for the PR #562 cascade. CI/dev-infra only; no product code, schema, or auth logic.",
   "files": [
     "scripts/ci/_arch-review-entries.mjs",
     "scripts/ci/check-arch-review-log.mjs",
-    "scripts/ci/check-arch-review-coverage.mjs",
     "src/test/smoke/check-arch-review-log.smoke.test.ts",
-    "src/test/smoke/check-arch-review-coverage.smoke.test.ts",
     ".github/workflows/ci.yml",
     "docs/arch-reviews/README.md",
     "docs/adr/20261213-arch-review-log-per-file.md",
@@ -15,32 +13,38 @@
     "docs/arch-reviews/entries/ (15 entries migrated byte-faithfully)"
   ],
   "matrix": {
-    "cells": "10 files x 4 questions",
-    "boundary": "cleared — guards live in the gate layer (scripts/ci); the shared reader is a _helper; the ledger is docs. No business logic in handlers/UI; no app code touched (arch-gate scanned 1 changed src file, 0 violations).",
-    "ownership": "cleared — the ledger now has ONE owner-form: the entries/ directory. log.jsonl retired and forbidden by check-arch-review-log.mjs, so there is no second write path to keep in sync. The coverage gate only READS entries.",
-    "dependency": "cleared — the three scripts import only node built-ins + the local _arch-review-entries.mjs helper. No request/response/session/react/DOM. The .ts smoke tests import only vitest + the shared guard-fixture.",
-    "error-handling": "cleared — both guards fail CLOSED with actionable messages: forbid-guard exits 1 on a reappearing log.jsonl / malformed entry and 2 on an unreadable/misnamed ledger; readEntries throws named errors; coverage gate fails closed (exit 2) on missing --change/--changed-list/SHA-as-change. No swallowed errors (check-ci-guard-integrity: clean)."
+    "cells": "8 files x 4 questions",
+    "boundary": "cleared — guard lives in the gate layer (scripts/ci); shared parse/validate in a _helper; the ledger is docs. No business logic in handlers/UI; no app code (arch-gate scanned the changed src test file, 0 violations).",
+    "ownership": "cleared — the ledger now has ONE owner-form: the entries/ directory. The shared-append shape (*.jsonl/*.ndjson) is retired and forbidden under docs/arch-reviews/, so there is no second write path.",
+    "dependency": "cleared — the guard + helper import only node built-ins (fs/path). No request/response/session/react/DOM. The .ts smoke test imports only vitest + the shared guard-fixture.",
+    "error-handling": "cleared — fail CLOSED: forbid-guard exits 1 on a reappearing shared-append file / malformed entry, and 2 on an unreadable/misnamed/implausibly-stamped ledger; readEntries throws named errors. No swallowed errors (check-ci-guard-integrity clean)."
   },
   "grep_battery": [
     "git grep -n log.jsonl -> only doc mentions + a stale .md footer; NO in-repo script read it (the wired arch-review gate is the LLM advisory action, ADR-0025).",
-    "migration round-trip: JSON.parse(originalLine) deepEqual JSON.parse(entryFile) for all 15 entries -> pass; name-sort === log order asserted (handles the entry 5/6 date inversion via monotonic clamp).",
-    "node scripts/ci/emit-guard-matrix.mjs -> both new guards classified bespoke (71 guards total).",
-    "node scripts/ci/check-guards-wired.mjs -> OK, every bespoke has a live step (both new steps wired in gate-verify).",
-    "node scripts/ci/check-guard-has-test.mjs -> OK, 72/72 guards have a committed test.",
-    "node scripts/ci/verify-guard-test-discrimination.mjs -> OK, 72/72 tests FAIL when their guard is a no-op (red-on-revert for both new guards)."
+    "migration round-trip vs origin/main:docs/arch-reviews/log.jsonl: JSON.parse deepEqual for all 15 entries -> pass; name-sort === log order asserted (monotonic clamp handles the entry 5/6 date inversion).",
+    "node scripts/ci/emit-guard-matrix.mjs / check-guards-wired.mjs -> the new guard classified bespoke + wired in gate-verify.",
+    "node scripts/ci/verify-guard-test-discrimination.mjs -> the new guard test FAILS when its guard is a no-op (red-on-revert)."
   ],
   "findings": [
     {
-      "id": "N1",
+      "id": "JA-1",
+      "question": "error-handling",
+      "severity": "med",
+      "file": "scripts/ci/check-arch-review-coverage.mjs (removed)",
+      "note": "Fresh-context judge-arch (sonnet) found the advisory coverage gate used a loose substring change->entry match that could false-green (e.g. --change \"a\" matched an unrelated entry), and it never ran on a real PR (only --selftest), i.e. speculative/over-engineered vs ADR-0025.",
+      "verdict": "RESOLVED — dropped the coverage gate entirely (script + CI step + test + helper matcher). The acute fix mirrors check-adr-number-collision (migration + forbid-guard, no coverage gate). Resolves JA findings F1/F2/F3/F6."
+    },
+    {
+      "id": "JA-2",
       "question": "over-engineering",
       "severity": "low",
-      "file": "scripts/ci/check-arch-review-coverage.mjs",
-      "note": "Shipping a coverage gate at all, when the repo (ADR-0025) deliberately keeps adversarial/coverage review as an LLM-ADVISORY layer and no in-repo gate previously read the ledger.",
-      "verdict": "accepted — the task explicitly requires a discriminating coverage gate reading entries/. Kept ADVISORY by default (exit 0 unless --enforce/ENFORCE=1), mirroring ADR-0025 observe-then-block, and keyed to the repo EXISTING files schema (not the skill incompatible per-question matrix, which would break byte-faithful migration). Reversible: one flag promotes or a delete removes. Documented in the ADR rejected-alternatives."
+      "file": "scripts/ci/check-arch-review-log.mjs",
+      "note": "judge-arch F5: the forbid was exact-path-only (a renamed log.ndjson would pass); F4: ENTRY_NAME accepted an implausible stamp (99999999T999999Z).",
+      "verdict": "FIXED — forbid now matches the shared-append SHAPE (*.jsonl/*.ndjson) anywhere under docs/arch-reviews/ (test LOG-002b); readEntries validates the stamp is a real UTC instant (test LOG-004b)."
     }
   ],
-  "mechanical_gate": "npm run check:architecture -> PASS, scanned 1 file, 0 violations, exit 0.",
-  "other_gates": "typecheck 3 projects 0 errors; eslint on the 5 changed files exit 0; check-no-bom OK (3358 files); emit-guard-matrix/check-guards-wired/check-ci-guard-integrity/check-guard-has-test/verify-guard-test-discrimination all exit 0; both new smoke suites 14/14 pass incl. the red cases (reappearing log.jsonl -> 1, unreviewed file under --enforce -> 1).",
-  "review_mode": "self-review against the four questions by the authoring session (fresh read of the full diff); dogfoods the new per-file entry format.",
-  "verdict": "PASS (1 low finding accepted-with-reason)"
+  "mechanical_gate": "npm run check:architecture -> PASS, 0 violations, exit 0.",
+  "other_gates": "typecheck 3 projects 0 errors; eslint on changed files exit 0; check-no-bom OK; emit-guard-matrix/check-guards-wired/check-ci-guard-integrity/check-guard-has-test all exit 0; verify-guard-test-discrimination red-on-revert for the new guard; smoke suite check-arch-review-log 8/8 incl. the red cases.",
+  "review_mode": "fresh-context judge-arch subagent (sonnet) over the full diff, findings resolved; dogfoods the new per-file entry format.",
+  "verdict": "PASS (judge-arch findings resolved: coverage gate removed; forbid-guard hardened)"
 }

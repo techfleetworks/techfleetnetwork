@@ -21,9 +21,11 @@ driver (GitHub ignores `.gitattributes merge=union` when it decides a PR's merge
 distinct paths work). This mirrors how the repo already keeps ADR ids and DB migration versions
 collision-free.
 
-`log.jsonl` is **retired and forbidden**: `scripts/ci/check-arch-review-log.mjs`
-(`ci-lane: bespoke`) fails CI if `docs/arch-reviews/log.jsonl` reappears or if any entry is
-malformed. See [`docs/adr/20261213-arch-review-log-per-file.md`](../adr/20261213-arch-review-log-per-file.md).
+The shared-append **shape** is **retired and forbidden**: `scripts/ci/check-arch-review-log.mjs`
+(`ci-lane: bespoke`) fails CI if **any** `*.jsonl` / `*.ndjson` file reappears anywhere under
+`docs/arch-reviews/` (the old `log.jsonl` or a renamed `reviews.jsonl` / `log.ndjson` alike), or if
+any entry is malformed. See
+[`docs/adr/20261213-arch-review-log-per-file.md`](../adr/20261213-arch-review-log-per-file.md).
 
 The historical entries from the old `log.jsonl` were migrated here byte-faithfully (same JSON
 values, one object per file). The `*.md` files in this directory are older human-readable views of
@@ -33,6 +35,4 @@ specific entries and are kept as-is for history.
 
 Write `entries/<UTC stamp>-<short-slug>.json` holding one object with at least:
 `date`, `ref` (or `change`), `scope`, `files` (array of the files reviewed), `matrix`, `findings`
-(array), `verdict`. An optional coverage gate
-(`scripts/ci/check-arch-review-coverage.mjs`, advisory) checks that the entry keyed to a change
-lists every changed code file.
+(array), `verdict`. The stamp must be a real UTC instant and sort after the latest entry.

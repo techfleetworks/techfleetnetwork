@@ -22,17 +22,26 @@ import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // Canonical entry filename: a sortable UTC stamp then a slug. The stamp makes name-order the entry
-// order, so "the latest entry for a change" stays well defined.
-export const ENTRY_NAME = /^\d{8}T\d{6}Z-[a-z0-9][a-z0-9._-]*\.json$/;
+// order, so "the latest entry" stays well defined.
+export const ENTRY_NAME =
+  /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-[a-z0-9][a-z0-9._-]*\.json$/;
 
 // Repo-relative locations (callers join these onto a base/cwd).
-export const LEGACY_LOG = "docs/arch-reviews/log.jsonl";
 export const ENTRIES_DIR = "docs/arch-reviews/entries";
 
 // Every ledger entry must carry these (all 15 migrated entries do). The reader does not invent a
-// schema — it pins the fields the ledger has always had and the coverage gate relies on
-// (`ref`/`change` to key the review to a change, `files` to prove per-file coverage).
+// schema — it pins the fields the ledger has always had: `ref`/`change` to key the review to a
+// change, `files` to record what was reviewed, plus date/scope/matrix/findings/verdict.
 export const REQUIRED_FIELDS = ["date", "ref", "scope", "files", "matrix", "findings", "verdict"];
+
+/** True iff the stamp's YYYYMMDD / HHMMSS are a real UTC instant (guards 99999999T999999Z-style dodges). */
+function isPlausibleStamp(y, mo, d, h, mi, s) {
+  if (y < 2020 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  if (h > 23 || mi > 59 || s > 59) return false;
+  // Reject impossible day-of-month (e.g. Feb 30) by round-tripping through Date.
+  const dt = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
 
 /**
  * Read every entry under `dir`, oldest first (name-sorted). A README.md is the dir's prose index,
@@ -46,11 +55,20 @@ export function readEntries(dir) {
   const names = readdirSync(dir)
     .filter((n) => n !== "README.md")
     .sort();
-  const bad = names.filter((n) => !ENTRY_NAME.test(n));
+  const bad = [];
+  for (const n of names) {
+    const m = ENTRY_NAME.exec(n);
+    if (!m) {
+      bad.push(`${n} (name not in <YYYYMMDDTHHMMSSZ>-<slug>.json form)`);
+      continue;
+    }
+    const [, y, mo, d, h, mi, s] = m.map((v, i) => (i === 0 ? v : Number(v)));
+    if (!isPlausibleStamp(y, mo, d, h, mi, s)) {
+      bad.push(`${n} (stamp is not a real UTC instant)`);
+    }
+  }
   if (bad.length) {
-    throw new Error(
-      `entry file name(s) not in <YYYYMMDDTHHMMSSZ>-<slug>.json form: ${bad.join(", ")}`
-    );
+    throw new Error(`invalid entry file name(s): ${bad.join(", ")}`);
   }
   if (names.length === 0) throw new Error(`entries dir has no entries: ${dir}`);
   return names.map((n) => {
@@ -80,13 +98,4 @@ export function fieldProblems(obj) {
       problems.push(`"findings" must be an array`);
   }
   return problems;
-}
-
-/** The entries whose `change`/`ref` identifies them with `change` (latest last). */
-export function entriesForChange(entries, change) {
-  return entries.filter(({ obj }) =>
-    [obj.change, obj.ref]
-      .filter((v) => typeof v === "string")
-      .some((v) => v === change || v.includes(change))
-  );
 }

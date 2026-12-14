@@ -46,15 +46,22 @@ the skill's incompatible schema.
    exact JSON value of each line, proven by a deep-equal round-trip), with filenames that encode the
    original **log order** (a monotonic-clamped stamp, because two entries' `date` fields are out of
    order relative to log order).
-3. **Retire and forbid `log.jsonl`.** A new blocking guard `check-arch-review-log.mjs`
-   (`ci-lane: bespoke`, in the `gate-verify` job) fails CI if `docs/arch-reviews/log.jsonl` reappears
-   (or gains any line) or if any entry is malformed. **This is the structural guarantee** that the
-   conflict class cannot return — the same shape as the ADR-number guard.
-4. **Ship a coverage gate** `check-arch-review-coverage.mjs` keyed to this repo's existing `files`
-   schema, reading `entries/`. It is **advisory** by default (ADR-0025 "observe then block"): on a
-   real change it reports gaps but exits 0; `--enforce`/`ENFORCE=1` promotes it to blocking. CI runs
-   its `--selftest`, which proves every run that the gate still catches an unreviewed file (it is not
-   vacuous) without needing a PR diff and without blocking.
+3. **Retire and forbid the shared-append _shape_.** A new blocking guard `check-arch-review-log.mjs`
+   (`ci-lane: bespoke`, in the `gate-verify` job) fails CI if **any** `*.jsonl` / `*.ndjson` file
+   (one-object-per-line = a shared append point) exists anywhere under `docs/arch-reviews/` — the
+   retired `log.jsonl` _or_ a trivially-renamed `reviews.jsonl` / `log.ndjson` — or if any entry is
+   malformed (missing a required field, a non-object, or a name whose stamp is not a real UTC
+   instant). Forbidding by shape, not one exact path, is what makes this a real **structural
+   guarantee** that the conflict class cannot return — the same spirit as the ADR-number guard.
+
+**Review-coverage enforcement is deliberately _not_ part of this change.** An earlier draft shipped
+an advisory `check-arch-review-coverage.mjs`, but a fresh-context judge-arch review flagged it as
+speculative: it never ran on a real PR (only a `--selftest`), its change↔entry matching was a loose
+substring match that could false-green, and the repo deliberately keeps adversarial/coverage review
+as the LLM-advisory layer (ADR-0025) rather than a mechanical per-file gate. The sibling
+`check-adr-number-collision.mjs` solved its collision class with a migration + a forbid-guard and
+**no** coverage gate; this change follows that proven, minimal pattern. Mechanical review-coverage
+can be revisited separately if the owner wants it.
 
 ## Considered options
 
@@ -68,31 +75,35 @@ the skill's incompatible schema.
   driver runs only during a local `git merge`. **GitHub ignores merge drivers when it computes a PR's
   mergeability**, so the PR would still show as conflicting and still block (and a blind union of two
   JSON-lines appends can also interleave incorrectly). Only distinct paths actually remove the block.
-- **Adopt the skill's strict `check-arch-review-coverage.mjs` and its entry schema.** Rejected for
-  this change — it requires rewriting every historical entry into an incompatible per-file-×-question
-  matrix, which conflicts with the byte-faithful-migration requirement, and it would turn on
-  blocking per-file coverage enforcement mid auth-rebuild wave. Kept as a possible future promotion
-  (the advisory gate here is the first step of that same observe-then-block path).
+- **Add a mechanical review-coverage gate.** Rejected for this change (see above) — speculative,
+  not exercised on real PRs, loose matching against freeform `ref` strings, and against the repo's
+  ADR-0025 posture. The acute fix needs only the migration + forbid-guard.
+
+## Scope limit (honest)
+
+This kills the **manufactured** conflict: two PRs no longer collide merely because they both wrote
+the same shared bookkeeping file. It does **not** — and should not — stop two PRs that edit the same
+real source line from conflicting; that is correct version-control behaviour. `log.jsonl` was one
+instance of a broader class (every-PR-writes-one-shared-file); the rest of that class — generated
+indexes, manifests and snapshots — is addressed in a separate follow-up (a CI-regenerate-and-drift-
+gate pass), not here.
 
 ## Consequences
 
 - **Positive:** two architectural PRs can never again conflict on the review ledger. The rule is the
-  repo's established one, now applied to the one place that still used a shared append file. The
-  coverage gate makes "a change's review actually covered its files" checkable, advisory first.
+  repo's established one, now applied to the one place that still used a shared append file, and
+  enforced by shape so a renamed reintroduction is caught too.
 - **Negative / trade-offs:** more small files in `docs/arch-reviews/entries/`. A follow-up PR from the
   concurrent auth wave that still appended to `log.jsonl` will need a one-time re-home of its single
-  entry into `entries/` (the guard will tell it to, with the fix in the message). The coverage gate
-  being advisory means it does not yet block a PR whose review omits a file — a deliberate rollout
-  choice, promotable with one flag.
+  entry into `entries/` (the guard will tell it to, with the fix in the message).
 
 ## Confirmation
 
-- `src/test/smoke/check-arch-review-log.smoke.test.ts` and
-  `src/test/smoke/check-arch-review-coverage.smoke.test.ts` run the real guards against fixtures and
-  assert their exit codes, including the discriminating red cases (a reappearing `log.jsonl` → 1; an
-  unreviewed file under `--enforce` → 1). Both are pinned by the repo's discrimination meta-gate
-  (`verify-guard-test-discrimination.mjs`), which reverts each guard to a no-op and requires these
-  tests to fail — the mechanical red-on-revert proof.
+- `src/test/smoke/check-arch-review-log.smoke.test.ts` runs the real guard against fixtures and
+  asserts its exit codes, including the discriminating red cases (a reappearing `log.jsonl` → 1; a
+  trivially-renamed `*.ndjson` → 1; a malformed/implausibly-stamped entry → 1/2). It is pinned by the
+  repo's discrimination meta-gate (`verify-guard-test-discrimination.mjs`), which reverts the guard to
+  a no-op and requires the test to fail — the mechanical red-on-revert proof.
 - `check-arch-review-log.mjs` runs in the blocking `gate-verify` job; `check-guards-wired.mjs` proves
-  both new guards are wired. The migration's byte-faithfulness is proven by a deep-equal round-trip
-  over all 15 entries.
+  it is wired. The migration's byte-faithfulness is proven by a deep-equal round-trip over all 15
+  entries against `origin/main`'s `log.jsonl`.
