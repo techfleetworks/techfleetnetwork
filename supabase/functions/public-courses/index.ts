@@ -84,8 +84,8 @@ Deno.serve(withAuditWrapper("public-courses", async (req) => {
       // Filter the embed too: a deactivated lesson must not appear in the public
       // outline (left join, so a course with no active lessons still shows, empty).
       // `active` is deliberately NOT in the select allowlist, so this predicate —
-      // not a JS filter — is the only place it can be applied. Mirrors
-      // public-classes' `.eq('cohorts.status','published')` embed filter.
+      // not a JS filter — is the only place it can be applied. Same embed-filter
+      // technique public-classes uses to scope its cohorts array server-side.
       .eq("lessons.active", true)
       .order("display_order", { ascending: true });
 

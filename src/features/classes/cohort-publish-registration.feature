@@ -34,11 +34,18 @@ Feature: Cohort publish and registration lifecycle
 
   # ---- Register-open invariant (@functional / the reported bug) --------------
 
+  @audience:authenticated @usecase:cohort-open-registration @category:happy @quality:functional @severity:critical
+  Scenario: Registration opens on a draft cohort — publish is not a gate (ADR 20261214)
+    Given a cohort whose publish status is "draft" and whose end date is in the future
+    When an owner sets its registration status to "Register Now"
+    Then the registration status becomes "Register Now"
+    And the change is recorded in the class audit trail
+
   @audience:authenticated @usecase:cohort-open-registration @category:error @quality:functional @severity:critical
-  Scenario: Registration cannot be opened on a cohort that is not published
-    Given a cohort whose publish status is "draft"
+  Scenario: Registration cannot be opened on an ended or terminal cohort
+    Given a cohort that is archived, cancelled, or past its end date
     When an owner tries to set its registration status to "Register Now"
-    Then the change is refused with a clear "publish it first" message
+    Then the change is refused with a check violation
     And the cohort's registration status is unchanged
 
   @audience:authenticated @usecase:cohort-open-registration @category:happy @quality:functional @severity:high
@@ -61,8 +68,8 @@ Feature: Cohort publish and registration lifecycle
   # ---- Raw-write bypass (@security / @adverse) ------------------------------
 
   @audience:authenticated @usecase:cohort-open-registration @category:adverse @quality:security @severity:critical
-  Scenario: A raw table write cannot store an open registration on a draft cohort
-    Given a cohort whose publish status is "draft"
+  Scenario: A raw table write cannot store an open registration on a cancelled cohort
+    Given a cohort whose publish status is "cancelled"
     When a direct database UPDATE attempts to set registration status to "Register Now"
     Then the database rejects it with a check violation
     And the invariant holds for every writer, not only the RPC

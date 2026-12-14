@@ -43,11 +43,13 @@ Deno.serve(withAuditWrapper("public-classes", async (req) => {
     // LEFT join on cohorts (not `!inner`): the public catalog shows EVERY
     // published class in the track — same visibility rule as the authenticated
     // list (ClassService.listPublishedByTrack: status=published + track) — so the two
-    // never diverge (ADR 20261119-public-classes-visibility). The embedded
-    // cohort filters still scope the array to open (published, future-dated)
-    // cohorts; a class with none comes back with `cohorts: []`, and the card
-    // shows "Enrollment not open" rather than being dropped. An `!inner` here
-    // would hide a published class that has no open cohort from logged-out
+    // never diverge (ADR 20261119-public-classes-visibility). The embedded cohort
+    // filters scope the array to publicly-relevant cohorts: NOT terminal
+    // (archived/cancelled) AND future-dated. Publish status is NOT a cohort filter
+    // (ADR 20261214) — a cohort's public visibility is driven by registration_status
+    // alone (the client reads it for the pill/CTA). A class with none comes back with
+    // `cohorts: []`, and the card shows "Enrollment not open" rather than being dropped.
+    // An `!inner` here would hide a published class with no open cohort from logged-out
     // visitors while a signed-in member still saw it.
     let q = supabase
       .from("classes")
@@ -57,7 +59,7 @@ Deno.serve(withAuditWrapper("public-classes", async (req) => {
         cohorts:cohorts(id, label, start_date, end_date, registration_url, registration_status)
       `)
       .eq("status", "published")
-      .eq("cohorts.status", "published")
+      .not("cohorts.status", "in", "(archived,cancelled)")
       .gte("cohorts.end_date", new Date().toISOString().slice(0, 10))
       .order("published_at", { ascending: false });
 
