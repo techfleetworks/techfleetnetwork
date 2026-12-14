@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-14",
+  "ref": "feat/welcome-flow-pr3-steps-ef (HEAD 4be92b24 + fixes)",
+  "scope": "Welcome Flow PR3 — steps e (newsletter) / f (profile) / g (start+completion)",
+  "files": [
+    "src/services/marketing-subscription.service.ts",
+    "src/hooks/use-marketing-subscription.ts",
+    "src/hooks/use-complete-welcome-flow.ts",
+    "src/hooks/use-update-profile-fields.ts",
+    "src/components/welcome/steps/StayUpdatedStep.tsx",
+    "src/components/welcome/steps/ProfileStep.tsx",
+    "src/components/welcome/steps/StartStep.tsx",
+    "src/lib/validators/welcome-profile.ts",
+    "src/components/welcome/content.ts",
+    "src/components/welcome/steps.tsx"
+  ],
+  "matrix": { "cells": 36, "cleared": 34, "findings": 2 },
+  "grep_battery": [
+    "rg welcome_flow_completed_at|set_my_marketing|from(\"profiles\") over welcome dir+hooks+service → only the owners write; no second writer",
+    "rg lucide-react|@/components/ui over welcome dir → none",
+    "rg react|window|document over marketing-subscription.service.ts → none"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "question": "error-handling",
+      "severity": "medium",
+      "file": "StayUpdatedStep.tsx",
+      "note": "failed newsletter opt-in silently swallowed; optimistic switch + confirmNote shown even when the set_my_marketing_subscription write failed (false double-opt-in promise)",
+      "verdict": "FIXED — mutate onError reverts the optimistic switch; confirmNote gated on isSuccess (not optimistic on); isError shows a retry Alert (saveError copy)"
+    },
+    {
+      "id": "F2",
+      "question": "boundary",
+      "severity": "low",
+      "file": "ProfileStep.tsx",
+      "note": "component called ProfileService.updateFields directly instead of via a hook (components/CLAUDE.md), inconsistent with the sibling steps",
+      "verdict": "FIXED — extracted useUpdateProfileFields hook; ProfileStep autosave onSave now calls the hook"
+    }
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed → PASS, exit 0; check-translator-volatile-regions → 0",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch",
+  "verdict": "PASS (both findings resolved)"
+}
