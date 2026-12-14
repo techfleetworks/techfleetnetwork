@@ -53,3 +53,10 @@ deno.lock
 
 # Smoke-test scratch dirs (auth-warn guard smoke test) - never commit
 .smoke-authwarn-*/
+
+# Generated BDD datastore — derived from the .feature files by scripts/ci/emit-bdd-index.mjs.
+# NOT committed: a committed generated artifact re-conflicts every parallel PR on merge (the
+# manufactured-cascade class). CI re-derives and validates it in-memory (check-bdd-runner.mjs);
+# regenerate locally with `npm run emit:bdd-index`. Committing it is blocked by
+# check-generated-bdd-index-uncommitted.mjs. See docs/adr/20261213-generated-bdd-index-not-committed.md.
+features/bdd-index.json

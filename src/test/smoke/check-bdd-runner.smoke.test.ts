@@ -1,19 +1,23 @@
 // Smoke + discrimination coverage for scripts/ci/check-bdd-runner.mjs — the executable-Gherkin
 // gate (docs/adr/20261110-gherkin-executable-runner.md, re-audit RP-G / BDD-1·BDD-2).
 //
-// The guard reconciles the committed BDD datastore (features/bdd-index.json + features/INDEX.md)
-// against the repo's .feature files, and fails closed if the index drifts, a feature has no declared
-// audience, the executable set is empty (vacuous green), or — since ADR
-// 20261206-auth-rebuild-test-cutover — the auth contract goes dark (any @auth feature exists but none
-// executes). The old "an auth feature would execute" rule is RETIRED; auth now runs in this gate.
+// The machine datastore is DERIVED in-memory, not committed (ADR 20261213-generated-bdd-index-not-
+// committed): the guard derives the index from the .feature files and validates that derivation
+// directly, then reconciles it against the one committed view, features/INDEX.md. It fails closed if a
+// feature has no declared audience, the executable set is empty (vacuous green), the human view omits
+// or misreports a feature, or — since ADR 20261206-auth-rebuild-test-cutover — the auth contract goes
+// dark (any @auth feature exists but none executes). The old "an auth feature would execute" rule is
+// RETIRED; auth now runs in this gate. (The committed-datastore byte-drift and .prettierignore checks
+// were removed with the committed file — committing it is now its own guard,
+// check-generated-bdd-index-uncommitted.mjs, with its own smoke test.)
 //
 // This test (a) execs the REAL guard against the real repo so check-guard-has-test credits it, and
 // (b) proves the gate actually DETECTS, as the verifiable-quality-gates property requires:
-//   - a fixture whose committed index was tampered reds (drift),
 //   - a fixture whose features are all @pending (empty executable set) reds (vacuous green),
-//   - the auth surface going dark reds for the RIGHT reason — exit 1 + the rule-3 message, not merely
-//     non-zero (BDD-R5), and the positive control passes (BDD-R6),
-//   - an UNTAGGED but pending auth-rebuild feature still reds, so rule 3 detects auth by PATH too (BDD-R7).
+//   - the auth surface going dark reds for the RIGHT reason — exit 1 + the auth-live message, not
+//     merely non-zero (BDD-R5), and the positive control passes (BDD-R6),
+//   - an UNTAGGED but pending auth-rebuild feature still reds, so the auth-live rule detects auth by
+//     PATH too (BDD-R7).
 // A neutralized guard (always exit 0) would make every discrimination case fail.
 import { describe, it, expect, afterAll } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -67,15 +71,14 @@ function makeFixture(featureRelPaths: string[], overrides: Record<string, string
     writeFileSync(dest, content);
   }
   const env = { BDD_INDEX_ROOT: root };
+  // The datastore is DERIVED in-memory, not committed (ADR 20261213-generated-bdd-index-not-committed):
+  // the guard no longer reads a committed features/bdd-index.json, so the fixture does not write one.
+  // We still run the emitter to build a faithful INDEX.md (the one committed view the guard reconciles).
   const json = execFileSync("node", [EMITTER, "--json"], {
     env: { ...process.env, ...env },
   }).toString();
   mkdirSync(join(root, "features"), { recursive: true });
-  writeFileSync(join(root, "features/bdd-index.json"), json);
-  // The guard requires the generated datastore to stay prettier-ignored; give the fixture a valid
-  // .prettierignore so the positive cases pass (BDD-R8 removes the entry to prove detection).
-  writeFileSync(join(root, ".prettierignore"), "features/bdd-index.json\n");
-  // INDEX.md must list every feature path AND its status + `<exec> / <total>` count (the guard now
+  // INDEX.md must list every feature path AND its status + `<exec> / <total>` count (the guard
   // reconciles the human view too). Build a faithful row per feature from the generated datastore.
   const idx = JSON.parse(json) as {
     features: {
@@ -111,15 +114,6 @@ describe("check-bdd-runner (smoke)", () => {
   it("BDD-R2: a fixture with an executable feature + a freshly generated index PASSES", () => {
     const root = makeFixture(["supabase/functions/_shared/html-to-text.feature"]);
     expect(run([GUARD], { BDD_INDEX_ROOT: root })).toBe(0);
-  });
-
-  it("BDD-R3: TAMPERING the committed index (stale datastore) makes the guard RED — proves drift detection", () => {
-    const root = makeFixture(["supabase/functions/_shared/html-to-text.feature"]);
-    const idx = join(root, "features/bdd-index.json");
-    const obj = JSON.parse(readFileSync(idx, "utf8"));
-    obj.totals.executable = 999; // a lie the feature files do not support
-    writeFileSync(idx, JSON.stringify(obj, null, 2) + "\n");
-    expect(run([GUARD], { BDD_INDEX_ROOT: root })).not.toBe(0);
   });
 
   it("BDD-R4: an ALL-PENDING fixture (empty executable set) makes the guard RED — proves the anti-vacuous-green check", () => {
@@ -168,16 +162,5 @@ describe("check-bdd-runner (smoke)", () => {
     const { code, out } = runCapture([GUARD], { BDD_INDEX_ROOT: root });
     expect(code).toBe(1);
     expect(out).toMatch(/NONE execute/);
-  });
-
-  it("BDD-R8: dropping features/bdd-index.json from .prettierignore makes the guard RED — proves the formatter-drift protection can't be silently removed (arch-encode)", () => {
-    // A fully valid fixture, except .prettierignore no longer lists the generated datastore. A
-    // formatter rewriting it on commit would silently break the byte-exact gate, so the guard must red
-    // for THIS reason (exit 1 + the .prettierignore message), not merely non-zero.
-    const root = makeFixture(["supabase/functions/_shared/html-to-text.feature"]);
-    writeFileSync(join(root, ".prettierignore"), "dist\ncoverage\n"); // valid file, entry removed
-    const { code, out } = runCapture([GUARD], { BDD_INDEX_ROOT: root });
-    expect(code).toBe(1);
-    expect(out).toMatch(/must be listed in \.prettierignore/);
   });
 });
