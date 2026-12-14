@@ -155,6 +155,17 @@ jobs:
       - name: Test — detect-changes fails open (RC1)
         run: node scripts/ci/detect-changed-paths.test.mjs
 
+      # Transitive-skip gate hole (ADR 20261213-e2e-gate-transitive-skip): a job whose `if`
+      # lacks a status-check function and `needs` the always() `gate` aggregator is silently
+      # SKIPPED whenever an aggregator ancestor is skipped (migration-smoke / db-schema-gate /
+      # deno-check on a front-end-only PR) — which is how the Playwright e2e layer stopped
+      # gating front-end-only PRs. The guard asserts no such job exists; the test pins it
+      # (reddens if the fix is reverted).
+      - name: Guard — no job can be transitively skip-poisoned by an always() aggregator
+        run: node scripts/ci/verify-workflow-aggregator-skip.mjs
+      - name: Test — workflow aggregator-skip guard (red-on-revert)
+        run: node scripts/ci/verify-workflow-aggregator-skip.test.mjs
+
       # Lockfile guard — npm is canonical. A stray bun.lock made Cloudflare
       # build with bun (can't parse nested overrides) and froze prod 11 days.
       - name: Guard — no stray non-npm lockfiles
@@ -832,7 +843,20 @@ jobs:
   # ---------------------------------------------------------------------------
   e2e:
     needs: [detect-changes, setup, gate]
-    if: needs.detect-changes.outputs.e2e == 'true'
+    # A job whose `if` uses NO status-check function carries an implicit `success()` that
+    # GitHub evaluates over the TRANSITIVE needs graph — not just the direct needs. `gate`
+    # is an `if: always()` aggregator that deliberately SUCCEEDS while some of its ancestors
+    # (migration-smoke / db-schema-gate / deno-check) are SKIPPED on a front-end-only PR.
+    # The implicit `success()` on the old `if` saw those transitively-skipped ancestors and
+    # silently SKIPPED e2e even though detect-changes, setup and gate all succeeded — so the
+    # Playwright layer stopped gating front-end-only PRs (ADR 20261213-e2e-gate-transitive-skip).
+    # Using a status-check function (`always()`) breaks that implicit chain; we then gate
+    # explicitly on the real preconditions, so a genuinely FAILED setup/gate still blocks e2e.
+    if: >-
+      always()
+      && needs.detect-changes.outputs.e2e == 'true'
+      && needs.setup.result == 'success'
+      && needs.gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
