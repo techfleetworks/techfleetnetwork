@@ -38,19 +38,34 @@ export function ifHasStatusFunction(ifExpr) {
   return typeof ifExpr === "string" && STATUS_FN.test(ifExpr);
 }
 
+// Does the `if` explicitly gate on `needs.<depName>.result`? An always() aggregator deliberately
+// SUCCEEDS while ancestors failed/were skipped, so a job that uses always() but does NOT check the
+// aggregator's result would RUN even when that aggregator FAILED (e.g. e2e on a broken build). The
+// explicit result check is the load-bearing half of the fix, so the guard enforces it, not just prose.
+export function referencesResultOf(ifExpr, depName) {
+  if (typeof ifExpr !== "string") return false;
+  const esc = String(depName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`needs\\.${esc}\\.result`).test(ifExpr);
+}
+
 // Pure core. `jobs` is { name: { if: string|null, needs: string[] } }.
-// Returns the names of jobs that can be transitively skipped while their deps are green.
+// Returns the names of jobs that can be transitively skipped while their deps are green, OR that
+// would run even when an always() aggregator they depend on FAILED. Both are gate holes.
 export function findTransitivelySkippableJobs(jobs) {
   const offenders = [];
   for (const [name, job] of Object.entries(jobs)) {
     const needs = Array.isArray(job?.needs) ? job.needs : [];
-    const dependsOnAlwaysAggregator = needs.some(
-      (dep) => jobs[dep] && ifUsesAlways(jobs[dep].if),
-    );
-    if (!dependsOnAlwaysAggregator) continue;
-    // J depends on an always() aggregator. Without a status function in its own `if`, J's
-    // implicit success() is evaluated over the aggregator's skipped ancestors → silent skip.
-    if (!ifHasStatusFunction(job.if)) offenders.push(name);
+    const alwaysAggregators = needs.filter((dep) => jobs[dep] && ifUsesAlways(jobs[dep].if));
+    if (alwaysAggregators.length === 0) continue;
+    // A job that needs an always() aggregator is safe ONLY when BOTH hold:
+    //   (1) its own `if` uses a status-check function — breaks the implicit transitive success()
+    //       so the aggregator's skipped ancestors can't silently skip this job; AND
+    //   (2) it explicitly gates on EACH always() aggregator's `.result` — so always() alone can't
+    //       run this job when that aggregator FAILED (the "broken build must not run e2e" invariant).
+    const safe =
+      ifHasStatusFunction(job.if) &&
+      alwaysAggregators.every((dep) => referencesResultOf(job.if, dep));
+    if (!safe) offenders.push(name);
   }
   return offenders;
 }
@@ -93,6 +108,15 @@ export function parseWorkflowJobs(yamlText) {
     if (current) body.push(raw);
   }
   flush();
+  // Fail CLOSED: a `jobs:` block that parsed to zero jobs means the parser lost the structure
+  // (moved block, indentation drift) — returning {} would let the classifier pass VACUOUSLY. A real
+  // workflow always has at least one job, so zero is a parser failure, not a clean result.
+  if (Object.keys(jobs).length === 0) {
+    throw new Error(
+      "parsed zero jobs under `jobs:` — parser could not read the job structure; failing closed " +
+        "rather than passing vacuously.",
+    );
+  }
   return jobs;
 }
 
@@ -158,12 +182,17 @@ function main() {
   const offenders = findTransitivelySkippableJobs(jobs);
   if (offenders.length > 0) {
     for (const name of offenders) {
-      const needs = jobs[name].needs.filter((d) => ifUsesAlways(jobs[d]?.if));
+      const aggregators = jobs[name].needs.filter((d) => ifUsesAlways(jobs[d]?.if));
+      const missingResult = aggregators.filter((d) => !referencesResultOf(jobs[name].if, d));
+      const reason = !ifHasStatusFunction(jobs[name].if)
+        ? `its own \`if\` has no status-check function, so GitHub's implicit success() will silently ` +
+          `SKIP it whenever an aggregator ancestor is skipped`
+        : `its \`if\` does not gate on ${missingResult.map((d) => `needs.${d}.result`).join(", ")}, ` +
+          `so always() would RUN it even when that aggregator FAILED (e.g. e2e on a broken build)`;
       console.error(
-        `::error::Job "${name}" needs an always() aggregator (${needs.join(", ")}) but its ` +
-          `own \`if\` has no status-check function, so GitHub's implicit success() will ` +
-          `silently SKIP it whenever an aggregator ancestor is skipped. Add always() (and ` +
-          `explicit result checks) to "${name}".if — see ADR 20261213-e2e-gate-transitive-skip.`,
+        `::error::Job "${name}" needs an always() aggregator (${aggregators.join(", ")}) but ` +
+          `${reason}. Its \`if\` must use always() AND check each aggregator's \`.result == 'success'\` ` +
+          `— see ADR 20261213-e2e-gate-transitive-skip.`,
       );
     }
     process.exit(1);

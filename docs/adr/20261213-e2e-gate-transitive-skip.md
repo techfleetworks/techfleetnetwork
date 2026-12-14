@@ -84,10 +84,15 @@ would have exercised the route guard.
 2. **Forbid the pattern from silently returning** with a committed, blocking fitness function,
    `scripts/ci/verify-workflow-aggregator-skip.mjs` (+ its red-on-revert test), run in
    `gate-verify`. The invariant it enforces: *any job whose `needs` includes an `if: always()`
-   aggregator MUST use a status-check function in its own `if`.* Today that flags exactly one job
-   (`e2e`) before the fix and zero after; it is modelled on `detect-changed-paths.mjs` (a
-   `verify-*`/non-`check-*` guard pinned by a sibling `.test.mjs` in `gate-verify`), so it is not
-   pulled into the lint-arch guard matrix.
+   aggregator MUST (a) use a status-check function in its own `if` — breaking the implicit
+   transitive `success()` — AND (b) explicitly gate on each such aggregator's `.result`, so
+   `always()` alone cannot run the job when that aggregator FAILED.* Part (b) makes the
+   "broken build must not run e2e" invariant mechanically enforced, not merely documented: a
+   future refactor that keeps `always()` but drops `needs.gate.result == 'success'` reddens the
+   gate. The parser fails closed (throws) if it reads zero jobs, so it can never pass vacuously.
+   Today the guard flags exactly one job (`e2e`) before the fix and zero after; it is modelled on
+   `detect-changed-paths.mjs` (a `verify-*`/non-`check-*` guard pinned by a sibling `.test.mjs` in
+   `gate-verify`), so it is not pulled into the lint-arch guard matrix.
 
 ## Considered options
 
@@ -102,7 +107,8 @@ would have exercised the route guard.
   required check, not fix e2e.
 - **Add `always()` but no explicit result checks** (`if: always() && ...e2e == 'true'`).
   Rejected — that would make e2e run even when `setup`/`gate` **failed**, running Playwright on a
-  build that never passed the gate. The explicit result checks are load-bearing.
+  build that never passed the gate. The explicit result checks are load-bearing, and the
+  regression guard mechanically rejects this form (not just this ADR's prose).
 - **Fix only `e2e`, add no guard.** Rejected — `verifiable-quality-gates`: a gate hole that was
   invisible for weeks must be made impossible to reintroduce, not just patched once.
 
@@ -133,6 +139,9 @@ separate coverage question owned by the e2e/BDD layer, not this ADR.
   now **executes `e2e (6)`** instead of skipping — recorded on the PR for this ADR.
 - **Red-on-revert (mechanical):** `verify-workflow-aggregator-skip.mjs` exits `0` on the shipped
   `ci.yml` and exits `1` when `e2e.if` is reverted to the status-function-free form (proven
-  locally against a reverted copy). `verify-workflow-aggregator-skip.test.mjs` asserts the pure
-  core flags the old wiring and passes the fixed wiring, and that the **real** `ci.yml` has no
+  locally against a reverted copy). It also flags the inverse unsafe form
+  (`always() && ...e2e == 'true'` with no `needs.gate.result` check), and its parser throws rather
+  than passing vacuously on a zero-job parse. `verify-workflow-aggregator-skip.test.mjs` asserts
+  the pure core flags both unsafe forms and passes the fixed wiring, that the real `ci.yml` gates
+  on `needs.gate.result`/`needs.setup.result`, and that the real `ci.yml` has no
   transitively-skippable job — so a revert of the real file reddens `gate-verify`.

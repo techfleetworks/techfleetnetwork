@@ -17,6 +17,7 @@ import {
   ifHasStatusFunction,
   ifUsesAlways,
   parseWorkflowJobs,
+  referencesResultOf,
 } from "./verify-workflow-aggregator-skip.mjs";
 
 let failures = 0;
@@ -70,8 +71,29 @@ t("RED-ON-REVERT: old wiring flags e2e as transitively skippable", () => {
   assert.deepEqual(findTransitivelySkippableJobs(OLD_WIRING), ["e2e"]);
 });
 
-t("fixed wiring (status function on e2e.if) passes", () => {
+t("fixed wiring (always() + gate.result check on e2e.if) passes", () => {
   assert.deepEqual(findTransitivelySkippableJobs(FIXED_WIRING), []);
+});
+
+// MED-1 (judge-arch): always() WITHOUT an explicit aggregator-result check is still unsafe —
+// always() alone would run e2e even when gate FAILED (a build that never passed the gate). The
+// guard must flag this, not just accept any status function. This is the inverse gate hole.
+t("RED: always() but no needs.gate.result check is flagged", () => {
+  const graph = {
+    ...OLD_WIRING,
+    e2e: {
+      if: "always() && needs.detect-changes.outputs.e2e == 'true'",
+      needs: ["detect-changes", "setup", "gate"],
+    },
+  };
+  assert.deepEqual(findTransitivelySkippableJobs(graph), ["e2e"]);
+});
+
+t("referencesResultOf matches needs.<dep>.result, handles hyphens", () => {
+  assert.equal(referencesResultOf("needs.gate.result == 'success'", "gate"), true);
+  assert.equal(referencesResultOf("needs.db-schema-gate.result != 'failure'", "db-schema-gate"), true);
+  assert.equal(referencesResultOf("needs.detect-changes.outputs.e2e == 'true'", "gate"), false);
+  assert.equal(referencesResultOf(null, "gate"), false);
 });
 
 t("non-vacuous: a graph with no always() aggregator flags nothing", () => {
@@ -94,8 +116,29 @@ t("a job with NO if that needs an always() aggregator is also flagged", () => {
 const CI_YML = join(dirname(fileURLToPath(import.meta.url)), "../../.github/workflows/ci.yml");
 const realJobs = parseWorkflowJobs(readFileSync(CI_YML, "utf8"));
 
+t("reader: parses a plausible number of jobs (not a vacuous near-empty parse)", () => {
+  assert.ok(
+    Object.keys(realJobs).length >= 15,
+    `expected >=15 jobs, parsed ${Object.keys(realJobs).length}`,
+  );
+});
+
+t("MED-2: parser fails CLOSED when a jobs: block yields zero jobs", () => {
+  // A `jobs:` block the line-parser cannot read (header indentation it does not recognise) must
+  // THROW, not return {} and pass vacuously.
+  assert.throws(
+    () => parseWorkflowJobs("jobs:\n\tweird-tab-indented-job:\n\t\truns-on: x\n"),
+    /zero jobs/,
+  );
+});
+
 t("reader: e2e.needs is [detect-changes, setup, gate]", () => {
   assert.deepEqual(realJobs.e2e.needs, ["detect-changes", "setup", "gate"]);
+});
+
+t("reader: real e2e.if gates on needs.gate.result (the load-bearing check)", () => {
+  assert.equal(referencesResultOf(realJobs.e2e.if, "gate"), true);
+  assert.equal(referencesResultOf(realJobs.e2e.if, "setup"), true);
 });
 
 t("reader: gate is the always() aggregator", () => {
