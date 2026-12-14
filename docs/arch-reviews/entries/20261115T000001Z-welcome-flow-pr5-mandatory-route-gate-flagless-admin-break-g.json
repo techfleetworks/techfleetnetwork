@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-15",
+  "ref": "feat/welcome-flow-pr5-gate (6fda6794 gate + 0e230936 break-glass + fix)",
+  "scope": "Welcome Flow PR5 — mandatory route gate (flagless) + admin break-glass reset",
+  "files": [
+    "src/components/welcome/gate-decision.ts",
+    "src/hooks/use-welcome-gate.ts",
+    "src/components/welcome/WelcomeGateRetry.tsx",
+    "src/components/ProtectedRoute.tsx",
+    "src/components/welcome/__tests__/gate-decision.test.ts",
+    "supabase/migrations/20261115120000_welcome_flow_break_glass_reset.sql",
+    "src/services/profile.service.ts",
+    "supabase/tests/welcome_flow_break_glass_test.sql",
+    "src/test/services/welcome-flow.service.test.ts"
+  ],
+  "matrix": { "cells": 24, "cleared": 23, "findings": 1 },
+  "lockout_safety": "CLEARED (traced): failed read → retry (never redirect/bypass); /welcome allowlisted first → never loops; AuthContext.fetchProfile never nulls a loaded completed profile; retry UI non-trapping (sign-out escape). All asserted in gate-decision.test.ts.",
+  "findings": [
+    {
+      "id": "F1",
+      "question": "error-handling/compliance",
+      "severity": "medium",
+      "file": "20261115120000_welcome_flow_break_glass_reset.sql",
+      "note": "break-glass audited to record_event 'audit_log' sink, whose append_audit_log_entry writer is absent → silent no-op; pgTAP never asserted an audit row",
+      "verdict": "FIXED — switched to the 'ops_events' sink (direct INSERT, ADR-0060) which actually writes; pgTAP now asserts the ops_events row (actor+target) exists after the admin reset"
+    }
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed → PASS (2 waived), exit 0; translator 0; migration prefix unique",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch",
+  "verdict": "PASS (lockout-safety cleared; 1 finding fixed)"
+}

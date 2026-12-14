@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-07T00:09:13.157Z",
+  "ref": "claude/clear-advisory-freeze-abad0d (clear dependency-advisory freeze by upgrade + wire Security into main-failure alert)",
+  "scope": "dependency-config + CI governance: npm overrides floors raised to patched versions; waivers pruned/renewed; Security added to main-failure-alert watch set",
+  "files": [
+    "package.json",
+    "package-lock.json",
+    "security-advisories.waivers.json",
+    ".github/workflows/main-failure-alert.yml",
+    "scripts/ci/check-alert-coverage.mjs",
+    "docs/adr/20261206-dependency-advisory-freeze-structural.md"
+  ],
+  "matrix": { "files": 6, "questions": 4, "findings": 0 },
+  "findings": [],
+  "grep_battery": "web-concern/supabase-in-component/swallowed-catch/cross-module-write run over scripts/ci + the changed config — clean (no app-code/domain surface touched; the only script change is a one-line array append to a fail-closed guard). Resolution evidence: package-lock minimatch single-copy 11.0.10 (no 3.x), glob 14.0.8, tar 8.1.4, cross-spawn 7.1.2, dompurify 3.5.1, vitepress/vite 6.4.6; waiver JSON valid, quill keeps all 7 schema fields, braces pruned; Security resolves to security.yml name, watch-list==DEFAULT_CRITICAL (7==7).",
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS (scanned 4 files, no violations), exit 0; node scripts/ci/check-dependency-advisories.mjs -> exit 0 (FULL, 1 waived, 0 introduced); node scripts/ci/check-alert-coverage.mjs -> exit 0",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch",
+  "verdict": "PASS (0 findings)"
+}
