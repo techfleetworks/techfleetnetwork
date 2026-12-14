@@ -83,10 +83,11 @@ SELECT ok(NOT has_table_privilege('auth_svc', 'auth.users', 'SELECT'),
 
 -- ── 20-22. BEHAVIOURAL proof, acting AS auth_svc: the scoped write works (the RLS policy above makes the
 --           INSERT grant effective — this would be 42501 without it); out-of-scope reads raise 42501.
--- `SET ROLE` to a role you are not a member of needs superuser. The local Supabase pgTAP runner is postgres
--- (a superuser), but grant membership explicitly so these assertions run regardless of the runner's rights.
--- The GRANT is inside this BEGIN/ROLLBACK, so it is undone with the suite.
-GRANT auth_svc TO current_user;
+-- The pgTAP runner connects as the superuser `postgres`, which may SET ROLE to any role without membership
+-- (the sibling auth_sessions_test.sql relies on the same for service_role). Do NOT grant auth_svc membership
+-- to the session login role to "guarantee" the SET ROLE: that terminated the backend in CI and dropped the
+-- whole db-test cluster into recovery mode (every suite then failed). The guard
+-- check-pgtap-no-role-self-grant.mjs now blocks that role-self-grant pattern.
 SET LOCAL role auth_svc;
 
 SELECT lives_ok(
