@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-06",
+  "ref": "feat/auth-rebuild-foundation (vs origin/main)",
+  "scope": "Auth rebuild PR 01 — settings registry (config-as-code, D-71/D-72), inert strangler foundation",
+  "files": [
+    "src/features/auth-rebuild/domain/settings/auth-settings.schema.ts",
+    "src/features/auth-rebuild/domain/settings/auth-settings.registry.ts",
+    "src/features/auth-rebuild/domain/settings/__tests__/auth-settings.registry.test.ts",
+    "scripts/ci/check-auth-rebuild-settings-single-source.mjs",
+    "src/test/smoke/check-auth-rebuild-settings-single-source.smoke.test.ts",
+    "docs/adr/20261206-auth-rebuild-settings-registry.md",
+    "src/features/auth-rebuild/auth-settings-registry.feature",
+    "src/features/auth-rebuild/README.md",
+    "scripts/ci/emit-bdd-index.mjs",
+    "features/bdd-index.json",
+    "features/INDEX.md"
+  ],
+  "matrix": {
+    "files": 11,
+    "questions": 4,
+    "cells": 44,
+    "findings": 0,
+    "questions_detail": {
+      "boundary": "cleared — schema+values live in domain/settings; no logic in handler/UI; nothing wired to a flow yet (inert)",
+      "ownership": "cleared — registry owns D-72 values on a DISJOINT identifier set (idleMs/absoluteMs/warningLeadMs under session); does NOT redeclare SESSION_IDLE_TIMEOUT_MS etc owned by src/lib/session-timeout-policy.ts (grep: 2 hits, both in the explanatory comment); a different, inert model, not a mirror",
+      "dependency": "cleared — schema imports only zod; registry imports only its own schema; no request/response/session/cookie/window/document/localStorage/React/fetch in domain/ (grep clean, only 'session' as a field name)",
+      "error-handling": "cleared — authSettingsSchema.parse() throws at module load = fail-fast report at startup; no empty catch, no return null/false, no console swallow (grep: no matches); guards use shared _guard.mjs (fail-closed/zero-scan)"
+    }
+  },
+  "grep_battery": [
+    "rg -i '(request|response|session|cookie|window|document|localStorage|react|fetch)' src/features/auth-rebuild/domain/ -> only 'session' field name + test strings; zero web/DOM/framework imports",
+    "rg empty-catch / return null|false / console.(error|log) over src/features/auth-rebuild -> No matches",
+    "rg SESSION_IDLE_TIMEOUT_MS|SESSION_ABSOLUTE_TIMEOUT_MS|SESSION_IDLE_WARNING_MS src/features/auth-rebuild -> 2 hits, both in registry comment (deliberate non-redeclaration)",
+    "node scripts/ci/check-auth-rebuild-settings-single-source.mjs -> OK, 2 files scanned, 0 violations, exit 0",
+    "node scripts/ci/check-session-timeout-single-owner.mjs -> OK, 749 files scanned, 0 violations, exit 0 (ADR-0049 owner intact with new module present)",
+    "npx vitest run auth-settings.registry.test.ts check-...smoke.test.ts -> 2 files / 15 tests passed (ASR-001..008 + ARS-G1..G7)"
+  ],
+  "findings": [],
+  "nits_cleared": [
+    {
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "auth-settings.registry.ts",
+      "note": "DeepReadonly<T> + deepFreeze for a single consumer",
+      "verdict": "KEEP — enforces a real immutability invariant shallow Object.freeze would miss; pinned by ASR-002; justified in ADR. Not speculative (no factory/manager/interface)"
+    },
+    {
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "check-auth-rebuild-settings-single-source.mjs",
+      "note": "Rule B bans any *1000 outside settings files module-wide; a future non-duration *1000 in a consumer would false-positive",
+      "verdict": "does-not-matter-now — module is 3 source files; revisit only if a consumer legitimately needs a non-duration *1000"
+    }
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS, 2 files scanned (changed only), 0 violations, exit 0",
+  "other_gates": "typecheck exit 0; lint BLOCKED by @eslint/config-array nested minimatch tooling bug (expand is not a function) on any invocation — environment-only, not a code defect; deferred to CI eslint .",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch",
+  "verdict": "PASS (0 findings; 2 low nits cleared-with-reason)"
+}
