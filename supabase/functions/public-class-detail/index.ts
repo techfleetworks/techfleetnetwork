@@ -89,17 +89,20 @@ Deno.serve(withAuditWrapper("public-class-detail", async (req) => {
       instructorName = deriveInstructorName(prof);
     }
 
-    // Cohorts — only published, not-yet-ended ones are shown; the client reads
-    // registration_status to tell "register now" from "opening soon". Anon gets
-    // id/label/dates/registration_url/registration_status; a signed-in member also
-    // gets cohort_status/capacity/timezone (§6 authed-only). meeting_url and
+    // Cohorts — publicly relevant ones are shown: NOT terminal (archived/cancelled)
+    // AND not yet ended. Publish status is NOT a filter (ADR 20261214): a cohort's
+    // public visibility is driven by registration_status alone, which the client reads
+    // to tell "register now" from "opening soon". The register-open invariant mirrors
+    // this exact predicate, so a false "open" can never be stored on a hidden cohort.
+    // Anon gets id/label/dates/registration_url/registration_status; a signed-in member
+    // also gets cohort_status/capacity/timezone (§6 authed-only). meeting_url and
     // plumbing are never selected.
     const today = new Date().toISOString().slice(0, 10);
     const { data: cohortRows, error: cohortErr } = await supabase
       .from("cohorts")
       .select(fieldsFor("cohort", authState))
       .eq("class_id", cls.id)
-      .eq("status", "published")
+      .not("status", "in", "(archived,cancelled)")
       .gte("end_date", today)
       .order("start_date", { ascending: true });
 

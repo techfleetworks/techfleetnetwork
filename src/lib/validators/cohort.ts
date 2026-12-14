@@ -43,17 +43,20 @@ export function isRegistrationOpenStatus(status: CohortRegistrationStatus): bool
 
 /**
  * Can a cohort's registration be OPENED (set to register_now/live)? Only when the cohort would
- * actually show as open publicly: published AND its end date has not passed. This mirrors the DB
- * write guard in set_cohort_registration_status (migration 20261125150000) one-for-one — the DB is
- * the real enforcement (ADR 20261125-cohort-registration-open-invariant); the admin UI uses this to
- * disable the open options up front so the error never has to fire. Kept here so the UI rule and the
- * DB rule have one authored definition (the pgTAP suite proves the DB; a unit test proves this).
+ * actually show as open publicly: it is NOT terminal (archived/cancelled) AND its end date has not
+ * passed. Publish status is deliberately NOT part of this rule anymore (ADR 20261214-cohort-
+ * registration-decouple-publish): a cohort's public visibility is driven by registration_status
+ * alone, so a draft/pending_review/published cohort can all be opened. This mirrors the DB write guard
+ * in set_cohort_registration_status / cohorts_validate (migrations 20261214120000/120100) one-for-one
+ * — the DB is the real enforcement; the admin UI uses this to disable the open options up front so the
+ * error never has to fire. Kept here so the UI rule and the DB rule have one authored definition (the
+ * pgTAP suite proves the DB; a unit test proves this).
  */
 export function canOpenRegistration(
   publishStatus: string | null | undefined,
-  endDate: string | null | undefined,
+  endDate: string | null | undefined
 ): boolean {
-  if (publishStatus !== "published") return false;
+  if (publishStatus === "archived" || publishStatus === "cancelled") return false;
   if (!endDate) return false;
   // ISO YYYY-MM-DD compares lexically; "today or later" is still open (matches `end_date >= current_date`).
   // "Today" is UTC here, whereas the DB guard uses `current_date` (DB session tz); at a day boundary
