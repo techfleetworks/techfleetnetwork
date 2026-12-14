@@ -20,6 +20,7 @@
     "test:mutation": "stryker run",
     "test:unit:watch": "vitest",
     "test:watch": "vitest",
+    "emit:bdd-index": "node scripts/ci/emit-bdd-index.mjs --json > features/bdd-index.json",
     "test:bdd": "node --import tsx/esm node_modules/@cucumber/cucumber/bin/cucumber.js",
     "test:bdd:all": "node --import tsx/esm node_modules/@cucumber/cucumber/bin/cucumber.js --profile all",
     "test:e2e": "playwright test",

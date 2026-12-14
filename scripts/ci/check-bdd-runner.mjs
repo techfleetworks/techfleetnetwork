@@ -17,20 +17,26 @@
  * happen is the WHOLE auth set silently reverting to zero executable scenarios — a false green where the
  * auth Gherkin surface runs nothing at all.)
  *
+ * The machine datastore `features/bdd-index.json` is DERIVED, not committed (ADR
+ * 20261213-generated-bdd-index-not-committed): a committed generated artifact re-conflicts every
+ * parallel PR on merge. So there is no committed copy to drift — this guard derives the index fresh
+ * (buildIndex, the single source of truth) and validates that derivation directly, and reconciles it
+ * against the one committed human view, `features/INDEX.md`. check-generated-bdd-index-uncommitted.mjs
+ * enforces that the machine datastore is never re-committed.
+ *
  * It asserts, FAIL-CLOSED:
- *   1. The committed datastore `features/bdd-index.json` is byte-identical to a fresh derivation from
- *      the `.feature` files (feature files are the source of truth — a stale index fails the build).
- *   2. Every feature declares >=1 audience, all in the controlled vocabulary (audience enumeration).
- *   3. The auth BDD surface is LIVE — an auth feature (tagged @auth OR under src/features/auth-rebuild/)
+ *   1. Every feature declares >=1 audience, all in the controlled vocabulary (audience enumeration).
+ *   2. The auth BDD surface is LIVE — an auth feature (tagged @auth OR under src/features/auth-rebuild/)
  *      must exist in the real repo, and at least one must execute. Guards against the auth surface
  *      silently going dark; it does NOT assert per-flow coverage.
- *   4. The executable set is NON-EMPTY — an all-pending index would make the strict runner pass
+ *   3. The executable set is NON-EMPTY — an all-pending index would make the strict runner pass
  *      vacuously (zero scenarios), the exact false-green this gate exists to prevent.
- *   5. Every feature path appears in the human-readable `features/INDEX.md` (the shared view can't omit one).
+ *   4. Every feature path appears in the human-readable `features/INDEX.md` with a matching status,
+ *      `<exec> / <total>` count and audience list (the shared view can't omit or misreport a feature).
  *
  * Runs as its own step in the blocking `bdd` job (ci-lane: bespoke). The dir walk + zero-scan
- * fail-closed live in emit-bdd-index.mjs's buildIndex(), imported here — this guard reads only two
- * committed files (readFileSync), so it is not a hand-rolled directory walk.
+ * fail-closed live in emit-bdd-index.mjs's buildIndex(), imported here — this guard reads only the
+ * committed human view `features/INDEX.md` (readFileSync), so it is not a hand-rolled directory walk.
  *
  * Pinned by src/test/smoke/check-bdd-runner.smoke.test.ts (discrimination: neutralize the index →
  * the guard reds).
@@ -46,7 +52,6 @@ import { buildIndex, AUDIENCE_VOCAB, isAuthFeature } from "./emit-bdd-index.mjs"
 const ROOT = process.env.BDD_INDEX_ROOT
   ? resolve(process.env.BDD_INDEX_ROOT)
   : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const INDEX_JSON = join(ROOT, "features/bdd-index.json");
 const INDEX_MD = join(ROOT, "features/INDEX.md");
 
 const die = (msg) => {
@@ -62,7 +67,10 @@ function readText(path, label) {
   }
 }
 
-// 1. Derive from the feature files (buildIndex fails closed on zero features).
+// Derive the index fresh from the feature files — the single source of truth (buildIndex fails
+// closed on zero features). There is no committed datastore to compare against: the derivation IS
+// validated directly below, which removes the byte-drift class entirely (no committed copy, no
+// formatter-rewrite trap, no "stale index" build break on parallel PRs).
 let derived;
 try {
   derived = buildIndex();
@@ -70,48 +78,12 @@ try {
   die(`could not derive the index from the feature files: ${e.message}. Failing closed.`);
 }
 
-// Canonical serialization — the exact shape emit-bdd-index.mjs --json writes.
-const derivedJson = JSON.stringify(derived, null, 2) + "\n";
-const committedJson = readText(INDEX_JSON, "features/bdd-index.json");
-
 const violations = [];
-
-if (committedJson !== derivedJson) {
-  violations.push(
-    "features/bdd-index.json is STALE — it does not match the .feature files. " +
-      "Regenerate: `node scripts/ci/emit-bdd-index.mjs --json > features/bdd-index.json`."
-  );
-}
-
-// The generated datastore is compared byte-for-byte above, so any formatter that rewrites it
-// (prettier --write via lint-staged) silently breaks this gate on commit. Require it to stay
-// prettier-ignored, so the protection can never be dropped without failing here. (arch-encode:
-// caught when prettier reformatting bdd-index.json turned the committed file stale in CI.)
-const prettierIgnore = readText(join(ROOT, ".prettierignore"), ".prettierignore");
-const isIgnored = prettierIgnore
-  .split(/\r?\n/)
-  .map((l) => l.trim())
-  .includes("features/bdd-index.json");
-if (!isIgnored) {
-  violations.push(
-    "features/bdd-index.json must be listed in .prettierignore — it is a generated datastore " +
-      "compared byte-for-byte here, so a formatter rewriting it would break this gate on every commit."
-  );
-}
-
-// Parse the committed copy defensively — a malformed datastore is itself a failure. (The result is
-// not otherwise used; the byte-equality check above is the drift gate. Parsing here is the
-// malformed-JSON trap.)
-try {
-  JSON.parse(committedJson);
-} catch (e) {
-  die(`features/bdd-index.json is not valid JSON: ${e.message}. Failing closed.`);
-}
 
 const features = Array.isArray(derived.features) ? derived.features : [];
 if (features.length === 0) die("derived zero features. Failing closed.");
 
-// 2. Audience enumeration — every feature maps to >=1 in-vocab audience.
+// 1. Audience enumeration — every feature maps to >=1 in-vocab audience.
 for (const f of features) {
   if (!Array.isArray(f.audiences) || f.audiences.length === 0) {
     violations.push(
@@ -123,7 +95,7 @@ for (const f of features) {
   if (bad.length) violations.push(`${f.path}: audience(s) not in vocabulary: ${bad.join(", ")}.`);
 }
 
-// 3. The auth BDD surface is LIVE (inverted by ADR 20261206-auth-rebuild-test-cutover): at least one
+// 2. The auth BDD surface is LIVE (inverted by ADR 20261206-auth-rebuild-test-cutover): at least one
 // auth feature must EXECUTE. This is NOT a claim that every auth flow is covered — only that the auth
 // Gherkin surface runs at all, so it can never silently revert to zero executable auth scenarios (the
 // false green the test cutover would otherwise create). An "auth feature" is one tagged @auth OR living
@@ -152,7 +124,7 @@ if (authFeatures.length > 0) {
   }
 }
 
-// 4. Non-vacuous executable set.
+// 3. Non-vacuous executable set.
 const totalExecutable = features.reduce((n, f) => n + (f.scenarios.executable || 0), 0);
 if (totalExecutable === 0) {
   violations.push(
@@ -160,7 +132,7 @@ if (totalExecutable === 0) {
   );
 }
 
-// 5. Human-readable view lists every feature AND its status + counts match the datastore — so the
+// 4. Human-readable view lists every feature AND its status + counts match the datastore — so the
 // prose view cannot silently drift from the JSON (a smaller version of the "docs that read like
 // truth" defect this gate exists to kill). The table row that names a feature's path must also
 // carry its status and its `<exec> / <total>` count.

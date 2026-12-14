@@ -439,8 +439,14 @@ jobs:
           name: node-modules-${{ github.sha }}
           path: /tmp
       - run: tar --use-compress-program="zstd -d" -xf /tmp/node_modules.tar.zst
-      - name: BDD index integrity (datastore in sync, auth contract live, non-vacuous)
+      - name: BDD index integrity (derivation valid, auth contract live, non-vacuous, human view in sync)
         run: node scripts/ci/check-bdd-runner.mjs
+      # The generated BDD datastore (features/bdd-index.json) is DERIVED, not committed — a committed
+      # generated artifact re-conflicts every parallel PR on merge. This guard fails if it is ever
+      # re-committed (a pre-removal branch, or `git add -f`). ci-lane: bespoke, wired by this step.
+      # See docs/adr/20261213-generated-bdd-index-not-committed.md.
+      - name: Guard — generated BDD datastore is not committed
+        run: node scripts/ci/check-generated-bdd-index-uncommitted.mjs
       # Requirement traceability (ADR 20261207-auth-requirement-traceability) — every owner-decided auth
       # scenario (AUTH-BDD-####) is traced to executable coverage or a valid deferral authority; a rebuilt
       # flow cannot leave its owed scenarios deferred, and a ticket cannot read "done" while it owes
