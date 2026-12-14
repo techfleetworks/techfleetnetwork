@@ -12,13 +12,14 @@
  * actions it returns. The code-checking itself is NOT re-implemented here: the confirm leg reuses
  * `submitCode` / `decideResend` from confirm-code.ts. No wall clock, no I/O, no request/response.
  *
- * DECIDED vs OPEN (ticket 2.5, Decision Tracking D-21). Parts A (one finish-joining email, once) and B
- * (never delete a human account before that email) are DECIDED, so the member entry routing, the one-time
- * email send-plan, the daily stuck count, and the admin resend are all executable here. Part C — the
- * BOT-CLEANUP rule (which unconfirmed accounts are removed and when) — is OPEN ("owner-set"), so the
- * cleanup job and its scenarios are committed @pending:D-21 in the feature file and are NOT modelled in
- * this decider. This decider never deletes an account (D-21-B): `keepAccount` is always true for a stuck
- * entry.
+ * DECISION STATE (ticket 2.5, Decision Tracking D-21). All three parts are now DECIDED. A (one finish-joining
+ * email, once) and B (never delete a human account before that email) drive the member entry routing, the
+ * one-time email send-plan, the daily stuck count, and the admin resend — all executable in THIS decider.
+ * Part C — the destructive cleanup rule (hard-delete a never-confirmed, never-signed-in account 30 days
+ * after the finish-joining email) was decided by the owner on 2026-12-13; it, and the capped day-3/7/14
+ * reminder series (Task 7), live in a SEPARATE pure decider (`cleanup-decider.ts`) so the destructive job is
+ * reviewed on its own. This routing decider never deletes an account (D-21-B): `keepAccount` is always true
+ * for a stuck entry; deletion eligibility is `cleanup-decider.ts`'s concern alone.
  *
  * Layer: domain — pure values, value-returning, no throw across a boundary. Alias-free relative imports
  * keep it loadable by the cucumber step-def runner.

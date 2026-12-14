@@ -120,6 +120,16 @@ const decidedAuthSettings: AuthSettings = {
   oauth: {
     attemptLifetimeMinutes: 10,
   },
+  // Unconfirmed-account cleanup + finish-joining reminders (Feature 2.5 Tasks 5 + 7; D-21-C + the reminder
+  // cadence, owner 2026-12-13). D-21-C: hard-delete a never-confirmed, never-signed-in account 30 days after
+  // the finish-joining email (the clock runs from the email, honoring D-21-B). Reminders: a capped, spaced
+  // series on days 3 / 7 / 14 from the email, within a 14-day cap that sits inside the 30-day delete window.
+  // The cleanup decider + reminder scheduler read THESE (never a literal). INERT: no job runs yet.
+  cleanup: {
+    keepWindowDaysAfterEmail: 30,
+    reminderCadenceDays: [3, 7, 14],
+    reminderCapDays: 14,
+  },
   // DPoP proof settings (ADR 20261118 / B1 + DPoP Spec, RFC 9449). Owner-decided values, transcribed from
   // the canonical registry on the "Auth Refactor Use Cases, BDD, and Flow Charts" page (owner set them
   // 2026-11-19, blocker B5 on the Release Plan). INERT until auth_session ramps. The three Realtime/BFF
@@ -166,3 +176,19 @@ export const CONFIRM_LOCKOUT_MS: number = AUTH_SETTINGS.code.lockoutMinutes * MI
  */
 export const OAUTH_ATTEMPT_LIFETIME_MS: number =
   AUTH_SETTINGS.oauth.attemptLifetimeMinutes * MINUTE_MS;
+
+/**
+ * Unconfirmed-account cleanup + reminder durations in MILLISECONDS, derived here (the one settings home
+ * allowed to hold a `*Ms` conversion) from the decided day values above. The cleanup decider (D-21-C) and the
+ * reminder scheduler (Task 7) import THESE instead of multiplying out a literal, so no domain file hardcodes a
+ * duration and the single-source guard stays satisfied.
+ *   - `CLEANUP_KEEP_WINDOW_MS` — eligibility clock: delete only once this long has passed since the email.
+ *   - `REMINDER_CADENCE_MS` — the reminder send offsets from the email, in order.
+ *   - `REMINDER_CAP_MS` — no reminder is scheduled past this offset from the email.
+ */
+export const CLEANUP_KEEP_WINDOW_MS: number =
+  AUTH_SETTINGS.cleanup.keepWindowDaysAfterEmail * DAY_MS;
+export const REMINDER_CADENCE_MS: readonly number[] = AUTH_SETTINGS.cleanup.reminderCadenceDays.map(
+  (d) => d * DAY_MS
+);
+export const REMINDER_CAP_MS: number = AUTH_SETTINGS.cleanup.reminderCapDays * DAY_MS;

@@ -8,8 +8,9 @@
  *     stuck accounts to email in THIS run, excluding any already emailed once (resume-safe, no duplicates),
  *     capped so the batch never eats the headroom live sign-up / reset email needs (0025/0026/0031).
  *
- * The CLEANUP job (removing unconfirmed accounts) is NOT here: it waits on the OPEN owner decision D-21
- * part C (the bot-cleanup rule) and its scenarios are committed @pending:D-21 in the feature file.
+ * The destructive CLEANUP job (removing unconfirmed accounts, D-21-C, decided 2026-12-13) and its admin
+ * health view live in `cleanup-accounts.ts` + `cleanup-decider.ts`, so the one irreversible operation is
+ * reviewed on its own. This module stays the non-destructive count + one-time-email view.
  *
  * Layer: domain — pure functions over resolved data, no I/O, no wall clock (callers pass `now`).
  */

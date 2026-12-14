@@ -65,6 +65,10 @@ export const FINISH_JOINING_EVENTS = [
   "finish_joining_email_sent", // the one-time "finish joining" email was sent to a stuck account (D-21-A, once) (0004/0025)
   "finish_joining_email_skipped", // a stuck account was skipped because it was already emailed once — no duplicate (0025)
   "admin_resent_confirmation", // an admin (two-step) resent a standard confirmation email to a stuck member who asked (D-20) (0023/0029)
+  // Cleanup + reminders (Tasks 5 + 7; D-21-C + the reminder cadence, owner 2026-12-13):
+  "finish_joining_reminder_sent", // a capped, spaced finish-joining reminder (day 3/7/14) was sent (Task 7)
+  "unconfirmed_removed", // a never-confirmed, never-signed-in account was hard-deleted 30 d after the email (D-21-C) (0635)
+  "cleanup_skipped", // the cleanup job skipped an account because a confirmation was in flight (0637)
 ] as const;
 export type FinishJoiningEvent = (typeof FINISH_JOINING_EVENTS)[number];
 
@@ -86,10 +90,14 @@ export const FINISH_JOINING_EVENT_SYNONYMS: Readonly<
   finish_joining_email_sent: "finish_joining_email_sent",
   finish_joining_email_skipped: "finish_joining_email_skipped",
   admin_resent_confirmation: "admin_resent_confirmation",
+  // Cleanup + reminder events (Tasks 5 + 7; D-21-C + the reminder cadence, owner 2026-12-13 — now DECIDED).
+  // These are emitted by the cleanup decider / reminder scheduler, not the routing decider, but they share
+  // this one Feature-2.5 event vocabulary so the activity-log grammar has a single home.
+  finish_joining_reminder_sent: "finish_joining_reminder_sent",
+  unconfirmed_removed: "unconfirmed_removed",
+  cleanup_skipped: "cleanup_skipped",
   // Confirm-leg event emitted by the confirm decider (Feature 2.2), named by a cross-flow stuck scenario:
   signup_confirmed: "cross-flow",
-  // The cleanup-job events (unconfirmed_removed) belong to the @pending:D-21 cleanup scope and are NOT
-  // emitted here; they are intentionally absent from this canonical list until D-21 part C is decided.
 });
 
 /** Resolve a scenario's named event to its canonical finish-joining event (throws on an unknown name). */
