@@ -189,6 +189,20 @@ jobs:
       - name: Guard — no duplicate ADR numbers
         run: node scripts/ci/check-adr-number-collision.mjs
 
+      # Arch-review ledger — the review log is one-file-per-entry under docs/arch-reviews/entries/;
+      # the shared docs/arch-reviews/log.jsonl is RETIRED and forbidden. Two PRs appending to one
+      # shared file collide on merge (the PR #562 block — the same collision class as duplicate ADR
+      # numbers / migration versions). This blocks its reappearance. ci-lane: bespoke. ADR 20261213.
+      - name: Guard — arch-review ledger is per-file (no shared log.jsonl)
+        run: node scripts/ci/check-arch-review-log.mjs
+
+      # Arch-review COVERAGE self-check (advisory, ADR-0025 observe-then-block): proves on every run
+      # that the coverage gate still discriminates (a changed file absent from its review entry is
+      # caught). --selftest never blocks; promote real-change checking with --enforce/ENFORCE=1 once
+      # trusted. ci-lane: bespoke. ADR 20261213.
+      - name: Guard — arch-review coverage gate self-check (advisory)
+        run: node scripts/ci/check-arch-review-coverage.mjs --selftest
+
       # Meta-guard (GATE-INTEGRITY-001) — the checks must not pass falsely. Fails if
       # any guard swallows an error into exit(0) (a false green). See the gate-
       # integrity standard in decisions.md. A deliberate fail-open opts out with a
