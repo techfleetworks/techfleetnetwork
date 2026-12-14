@@ -60,6 +60,10 @@ function storedSession(userId: string, over: Partial<StoredSession> = {}): Store
     idleExpiresAtMs: NOW + 60_000,
     absoluteExpiresAtMs: NOW + 600_000,
     revokedAtMs: null,
+    // The server last issued "nonce-1" just now; the bound proof echoes it. The expected nonce is resolved
+    // from THIS stored state (ADR 20261213), not passed into the command.
+    lastNonce: "nonce-1",
+    lastNonceAtMs: NOW,
     ...over,
   };
 }
@@ -83,7 +87,6 @@ function buildDeps(w: BindingWorld): VerifySessionDeps {
     store: {
       findByLookupId: async () => w.lookup,
       recordJtiIfNew: async () => w.jti,
-      touchIdle: async () => {},
     },
     dpop: {
       decodeAndVerify: async () => w.decoded,
@@ -92,6 +95,7 @@ function buildDeps(w: BindingWorld): VerifySessionDeps {
     nowMs: () => NOW,
     clockSkewMs: 30_000,
     proofMaxAgeMs: 300_000,
+    nonceLifetimeMs: 300_000,
   };
 }
 
@@ -102,7 +106,6 @@ function buildInput(w: BindingWorld): VerifySessionInput {
     method: "POST",
     url: URL,
     requireNonce: true,
-    expectedNonce: "nonce-1",
   };
 }
 

@@ -7,22 +7,29 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-// Polyfill scrollIntoView for cmdk in jsdom
-Element.prototype.scrollIntoView = vi.fn();
+// jsdom-only DOM polyfills. Guarded so a node-environment test file (e.g. the edge WebCrypto
+// units under auth-rebuild, which run with `// @vitest-environment node` to get real crypto.subtle)
+// does not crash on a missing DOM. Under jsdom these guards are no-ops, so existing tests are unchanged.
+if (typeof Element !== "undefined") {
+  // Polyfill scrollIntoView for cmdk in jsdom
+  Element.prototype.scrollIntoView = vi.fn();
+}
 
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: (query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => {},
-  }),
-});
+if (typeof window !== "undefined") {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => {},
+    }),
+  });
+}
 
 // Global Supabase client stub.
 //

@@ -80,9 +80,13 @@ prototype).**
   the member is present. It must be paired with strict CSP, Trusted Types, no `innerHTML`, captcha, and
   anomaly detection. `[documented: RFC 9449 §11; OWASP XSS/CSP cheat sheets]`
 - **Non-extractable key storage across the support matrix** (`CryptoKey` in IndexedDB on Firefox, Safari,
-  mobile) is `not-assessed` — a build-time prototype confirms it, with a recorded fallback if a supported
-  browser cannot store it.
-- **BFF/Realtime scale** is `not-assessed` — a build-time load test confirms it.
+  mobile) is **`observed` (P2, 2026-12-13)**: the `prototypes/dpop-key-storage/` spike generated an ECDSA
+  P-256 key with `extractable:false`, stored it in IndexedDB, re-read it through a fresh DB handle, and
+  signed + verified a DPoP-shaped payload on **Chromium, Firefox, WebKit** (desktop) and **Pixel 7 /
+  iPhone 14** (mobile emulation) — `all_ok: true`. On every engine the private key refused `exportKey`
+  (pkcs8 and jwk) while the public key still exported as JWK (so the proof `jwk` header and the `jkt`
+  thumbprint are derivable). No fallback was needed. `[observed: node prototypes/dpop-key-storage/run-spike.mjs, exit 0, prototypes/dpop-key-storage/result.json, 2026-12-13; limitation: emulated engines, not physical devices or Safari private-mode/ITP eviction — recorded fallback is in-memory tab-scoped key + re-enroll]`
+- **BFF/Realtime scale** is `not-assessed` — a build-time load test confirms it (owed with PR 05c).
 
 ## Confirmation
 
@@ -90,5 +94,17 @@ Each control is held by an executable `@security` scenario (the seven in the B1 
 blocking `bdd` job as its PR lands: the bound-key check, DPoP replay refusal, DPoP nonce freshness, the
 `HttpOnly` reference, the Realtime origin allow-list, Realtime close-on-revoke, and the no-direct-to-Supabase
 guarantee. PR 05a lands the four session-binding scenarios; 05b/05c land the data and Realtime scenarios.
-The two `not-assessed` items are upgraded to `observed` by their build-time prototypes before the dependent
-PR is called done.
+
+**Evidence ledger (build-time prototypes).**
+
+- **P2 — non-extractable device key across the support matrix: `observed` PASS (2026-12-13).** See the
+  key-storage consequence above and `prototypes/dpop-key-storage/`. This upgrades the key-storage item and
+  unblocks the WebCrypto device-key work in the session-store slice (05a-ii).
+- **P1 — the narrow Postgres role connecting through the pooler (D-4 / S-secrets): still `not-assessed`,
+  blocked on provisioning.** The narrow role and its Vault-scoped credential do not exist on the project
+  yet (D-4 records the build-time pooler check as "owed"; no narrow-role client exists in
+  `supabase/functions/_shared`, which reads the full `SUPABASE_SERVICE_ROLE_KEY`). Running P1 needs infra to
+  provision the role + Vault secret on prod — an owner/infra action, not a code change. It gates **05b** (the
+  data proxy), **not** 05a-ii: the session endpoint composes the existing `getAdminClient()` seam, and
+  swapping to the narrow role is a deploy-time credential change (see ADR 20261211). `[not-assessed → observed when the role is provisioned and a throwaway edge function connects as it, does a scoped write, and is refused an out-of-scope table]`
+- **BFF/Realtime scale: `not-assessed`,** owed a load test with PR 05c.

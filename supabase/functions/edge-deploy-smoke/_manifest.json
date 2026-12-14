@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T05:39:35.006Z",
+  "generated_at": "2026-12-13T15:33:05.860Z",
   "functions": [
     {
       "name": "admin-purge-auth-user",
@@ -41,6 +41,13 @@
       "verify_jwt": false,
       "kind": "cron",
       "critical": false,
+      "declared": true
+    },
+    {
+      "name": "auth-session",
+      "verify_jwt": false,
+      "kind": "auth",
+      "critical": true,
       "declared": true
     },
     {
