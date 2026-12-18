@@ -62,6 +62,20 @@ Feature: Public project openings list (B11)
     When the route resolves
     Then the progress-rich member ProjectOpeningsPage is shown, not the public catalog
 
+  # Regression guard (ADR 20261218): PR #505 gated the application counts behind an
+  # "authenticated" caller, but the member page's hand-rolled fetch sent only the anon
+  # apikey — so the gateway fail-safed to anon and every count silently showed zero.
+  # Backed by src/test/lib/publicGatewayFetch.test.ts (the member's bearer token is
+  # forwarded) and src/test/smoke/arch-gate.smoke.test.ts AG-020..023 (a raw apikey-only
+  # gateway fetch can never be reintroduced).
+  @audience:authenticated @usecase:openings-applied-count @category:happy @quality:functional @severity:high @status:proven
+  Scenario: A signed-in member sees how many people have applied to each open project
+    Given a signed-in member on /project-openings
+    And projects that members have completed applications to
+    When the openings list renders
+    Then each project shows its real applied-people count, not zero
+    Because the member's session token is forwarded so the gateway returns the authed-only counts
+
   @audience:anonymous @usecase:openings-nav @category:happy @quality:functional @severity:medium @status:proven
   Scenario: Project Openings appears in the logged-out navigation
     Given a logged-out visitor
