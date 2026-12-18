@@ -94,6 +94,38 @@ Deno.test("capMaterial bounds the length", () => {
   assertEquals(capMaterial("x".repeat(50_000)).length, 40_000);
 });
 
+// ── tal-9000 "other kinds of files" fallback: an unsupported link is a nudge to a path that works,
+// not a raw SSRF dead-end — but the genuine SSRF reasons (IP-literal, credentials) stay verbatim. ──
+Deno.test(
+  "validateReviewInput: an off-allow-list host becomes friendly paste guidance, not a raw SSRF error",
+  () => {
+    const res = validateReviewInput({
+      material: { type: "url", value: "https://docs.google.com/document/d/abc" },
+      target: { type: "deliverable", slug: "research-plan" },
+    });
+    assert(!res.ok);
+    if (!res.ok) {
+      assertStringIncludes(res.error, "paste the text");
+      assert(
+        !/SSRF/.test(res.error),
+        "members never see the raw SSRF reason for an unsupported host"
+      );
+    }
+  }
+);
+
+Deno.test(
+  "validateReviewInput: hard SSRF reasons (IP-literal) are surfaced verbatim, not softened",
+  () => {
+    const res = validateReviewInput({
+      material: { type: "url", value: "https://169.254.169.254/latest/meta-data/" },
+      target: { type: "deliverable", slug: "research-plan" },
+    });
+    assert(!res.ok);
+    if (!res.ok) assertStringIncludes(res.error, "IP-literal");
+  }
+);
+
 Deno.test("buildReviewPrompt frames material as UNTRUSTED and grounds in SPF expectations", () => {
   const { system, user } = buildReviewPrompt({
     targetType: "deliverable",

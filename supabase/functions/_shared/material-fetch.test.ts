@@ -10,6 +10,7 @@ import {
   assertMaterialUrlAllowed,
   extractAllowedUrls,
   extractRecentAllowedUrls,
+  FigmaAuthError,
   fetchMaterialText,
   isMaterialUrlAllowed,
 } from "./material-fetch.ts";
@@ -134,3 +135,26 @@ Deno.test("extractRecentAllowedUrls: handles empty / malformed input safely", ()
   assertEquals(extractRecentAllowedUrls(undefined as any, 2), []);
   assertEquals(extractRecentAllowedUrls([{ role: "user", content: 123 as unknown as string }]), []);
 });
+
+// ── tal-9000: an expired Figma token surfaces as the TYPED FigmaAuthError (re-exported here, the one
+// import surface both review paths use) — not a generic failure the caller can't tell apart. ──
+Deno.test(
+  "fetchMaterialText surfaces FigmaAuthError for a modern /design/ link when the token is dead",
+  async () => {
+    const orig = globalThis.fetch;
+    const prev = Deno.env.get("FIGMA_TOKEN");
+    try {
+      Deno.env.set("FIGMA_TOKEN", "figd_dead");
+      globalThis.fetch = (() =>
+        Promise.resolve(new Response("Unauthorized", { status: 401 }))) as typeof fetch;
+      await assertRejects(
+        () => fetchMaterialText("https://www.figma.com/design/KEY123/Board?node-id=1-2"),
+        FigmaAuthError
+      );
+    } finally {
+      globalThis.fetch = orig;
+      if (prev === undefined) Deno.env.delete("FIGMA_TOKEN");
+      else Deno.env.set("FIGMA_TOKEN", prev);
+    }
+  }
+);
