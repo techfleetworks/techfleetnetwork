@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-18",
+  "ref": "fix/public-gateway-forward-member-token (vs origin/main)",
+  "scope": "Fix the #505 regression where signed-in members saw zero applied-people counts on open projects. Root cause: PR #505 made the auth-aware public gateways (public-project-openings, public-project-detail, public-class-detail -- the ones importing _shared/public-visibility.ts) return authed-only fields (application COUNTS, project.phase, client.kind, cohort status/capacity/timezone) ONLY to an 'authenticated' caller and fail-safe to anon on a missing token, but the client callers hand-rolled `fetch` with only the anon apikey and never forwarded the member's session bearer -- so every member silently degraded to the anon set. Fix: one transport (src/lib/edge/publicGatewayFetch.ts) that forwards the member token via getSessionSafe when a session exists (nothing when anon), with all three raw callers routed through it; a mechanical arch-gate rule banning raw functions/v1/public-<auth-aware> fetches; a coverage test keeping that rule's named set equal to the auth-aware gateway set; ADR 20261218.",
+  "files": [
+    "src/lib/edge/publicGatewayFetch.ts",
+    "src/pages/ProjectOpeningsPage.tsx",
+    "src/services/project.service.ts",
+    "src/hooks/use-public-catalog.ts",
+    "arch-gate.config.json"
+  ],
+  "matrix": {
+    "files": 4,
+    "questions": 4,
+    "cells": 16,
+    "findings": 2,
+    "note": "4 changed RUNTIME code files (publicGatewayFetch.ts, ProjectOpeningsPage.tsx, project.service.ts, use-public-catalog.ts) x 4 questions = 16 cells, all cleared or n/a with evidence. arch-gate.config.json is a config rule (not runtime), and the test files (src/test/lib/publicGatewayFetch.test.ts, src/test/smoke/arch-gate.smoke.test.ts AG-020..023, src/test/smoke/arch-gate-auth-gateway-coverage.smoke.test.ts, plus mock updates in project.service.test.ts + use-public-project-openings.test.tsx), the ADR, and the .feature spec are the enforcement/proof half -- read for consistency, no matrix required. Reviewed by a fresh-context subagent dispatched by judge-arch.",
+    "questions_detail": {
+      "boundary": "CLEARED. Header/token construction moved OUT of the page/service/hook INTO the lib transport (publicGatewayFetch.ts), a peer of invokeEdge.ts in src/lib/edge. The page/service/hook now call publicGatewayFetch(functionPath) -- no import.meta.env or header literal in UI/service/hook. No business rule in a handler. Litmus: the next caller finds the one transport instead of copying a headers literal.",
+      "ownership": "CLEARED. The session is read through getSessionSafe -> getCachedSession -> the single supabase client (session-port.ts:44, cached-session.ts). Not a second source of truth; matches the house pattern for manual bearer-forwarding to raw edge fetches (explore.service.ts, announcement.service.ts). Per-call read is correct vs stale-token (cache invalidates on onAuthStateChange). Token-forwarding decision now has exactly one home (the helper).",
+      "dependency": "CLEARED. Grep battery over the changed runtime files returns only prose comments; runtime imports are @/lib/auth/session-port and import.meta.env (helper), and the helper for the callers. src/lib/edge importing the auth/client layer is allowed (invokeEdge does the same). No request/response/cookie/window/document/localStorage runtime reference. No web concern leaks into the service or hook.",
+      "error-handling": "CLEARED (exemplary). getSessionSafe NEVER throws -- on a transient fault it REPORTS (operator beacon auth_read_failed -> record-auth-wedge) and RECOVERS to null, i.e. a clean degrade to the anon set, mirroring the gateway's own server-side fail-safe (decisions.md section 4: recover+report). Each caller keeps its existing !ok/error handling; use-public-catalog's getJson still clears its AbortController timer in finally even if the read rejects. No empty catch, no return null/false (grep clean)."
+    }
+  },
+  "grep_battery": [
+    "rg -niE '(request|response|cookie|req\\.|res\\.|window|document|localStorage|fetch|axios)' src/lib/edge/publicGatewayFetch.ts src/services/project.service.ts src/hooks/use-public-catalog.ts -> runtime hits are only the intended `fetch(` in the transport + prose in doc-comments; no web Request/Response object, no browser globals in service/hook. CLEAN.",
+    "rg -n 'catch\\s*\\{\\s*\\}|catch\\s*\\([^)]*\\)\\s*\\{\\s*\\}|return (null|false);' src/lib/edge/publicGatewayFetch.ts src/services/project.service.ts src/hooks/use-public-catalog.ts -> No swallow matches; every failure path throws a typed/status-bearing error or recovers-to-anon via getSessionSafe. CLEAN.",
+    "grep -rln 'public-visibility' supabase/functions --include=*.ts | grep -v _shared -> exactly public-project-openings, public-project-detail, public-class-detail (the auth-aware set); public-courses does NOT import it (auth-invariant) and is correctly excluded from the rule. Verified equal to the rule's named set by src/test/smoke/arch-gate-auth-gateway-coverage.smoke.test.ts.",
+    "CORS: all three auth-aware gateways admit `authorization` in the preflight -- public-project-openings/index.ts:10 and public-project-detail/index.ts:11 (inline lists) and public-class-detail via _shared/http.ts ALLOWED_REQUEST_HEADERS (http.ts:9). Forwarding the bearer cannot trip preflight. CLEAN, no new CORS bug."
+  ],
+  "findings": [
+    {
+      "question": "over-engineering / structural-guarantee",
+      "severity": "low",
+      "file": "arch-gate.config.json",
+      "statement": "The arch-gate rule enumerates the auth-aware gateways by name, so a future gateway that imports _shared/public-visibility.ts could reintroduce the silent-anon degrade until a human extends the alternation -- a partial 'structurally impossible' guarantee.",
+      "resolution": "RESOLVED. Added src/test/smoke/arch-gate-auth-gateway-coverage.smoke.test.ts, which fails CI if the rule's named set ever drifts from the set of gateways importing _shared/public-visibility.ts. A new auth-aware gateway can no longer ship uncovered. (This test also caught that the rule over-listed public-courses, which is auth-invariant; the rule, ADR, and helper doc were corrected to the real three-gateway set.)"
+    },
+    {
+      "question": "ownership / caching",
+      "severity": "low",
+      "file": "src/hooks/use-public-catalog.ts",
+      "statement": "Public gateway responses are cached under auth-agnostic React Query keys (e.g. ['public-class-detail', slug]) but now vary by whether a member token was sent. A browse-then-login/logout transition could serve a stale anon payload (zero counts).",
+      "resolution": "RESOLVED across all THREE auth-aware client reads (a skeptical re-audit found the first pass had hardened only 2 of 3 and initially left usePublicProjectDetail unkeyed by audience on a page served to both anon and members). All three now add a 'member'/'anon' segment via the shared useGatewayAudience() hook (src/hooks/use-gateway-audience.ts, reads useAuth): usePublicProjectOpenings -> ['public-project-openings','catalog',audience]; usePublicClassDetail -> ['public-class-detail',slug,audience]; usePublicProjectDetail (src/hooks/use-project.ts) -> ['public-project-detail',projectId,audience]. So a member and an anon visitor never share a cache entry -- correct by key construction, not reliant on the cross-module AuthContext.clear(). The segment is appended LAST so the apply page's prefix invalidation (invalidateQueries(['public-project-detail', projectId]) at ProjectApplicationPage.tsx:395) still matches both audience entries -- verified by grepping every invalidateQueries on these keys. Granularity is token-PRESENCE (authed fields are identical for all members); auth-INVARIANT gateways (public-courses, public-classes) keep auth-agnostic keys so they are not refetched for nothing. Pinned by src/test/hooks/use-public-project-openings.test.tsx ('keys the cache by audience...') and src/test/hooks/use-gateway-audience.test.tsx (shared derivation + the detail key's invalidation-safe ordering)."
+    }
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS (6 changed files scanned, 0 violations, 1 pre-existing waiver on ProjectOpeningsPage's supabase import). Full scan node scripts/ci/arch-gate.mjs -> PASS (27577 files, 0 violations, 887 pre-existing waivers). exit 0 both.",
+  "other_gates": "typecheck (node scripts/ci/typecheck.mjs) exit 0 -- 3 projects clean (790/2/1135 files, 0 errors). vitest on all affected + new tests exit 0: publicGatewayFetch.test.ts (4), arch-gate.smoke.test.ts (25 incl AG-020..023), arch-gate-auth-gateway-coverage.smoke.test.ts (1), project.service.test.ts + use-public-project-openings.test.tsx (mocks updated to session-port) all green. eslint on all changed files exit 0, 0 warnings (helper routes through getSessionSafe, satisfying auth-invariants/no-direct-supabase-auth).",
+  "review_mode": "fresh-context subagent (general-purpose) dispatched by judge-arch over all 4 changed runtime code files x 4 questions; grep battery run; CORS preflight verified for all auth-aware gateways; the subagent reviewed the working-tree state (getSessionSafe) as authoritative. 2 LOW findings, 0 blocking.",
+  "verdict": "PASS -- full 4x4 matrix observed clean; 2 LOW findings, both RESOLVED (finding 1 via the arch-gate-auth-gateway-coverage test; finding 2 via per-audience cache keys). Honest limit: all verdicts are static-read + grep `observed` on the working tree 2026-12-18; the end-to-end claim (a member browser now renders the real counts) is `inferred` from the token-forwarding fix + the server contract, not yet `observed` against the live deployment -- no runtime repro against prod was run."
+}

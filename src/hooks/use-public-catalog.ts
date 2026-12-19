@@ -10,9 +10,8 @@
 // See docs/adr/20261118-public-classes-pages.md and the edge functions
 // supabase/functions/{public-classes,public-class-detail,public-courses}.
 import { useQuery } from "@/lib/react-query";
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
-const ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+import { publicGatewayFetch } from "@/lib/edge/publicGatewayFetch";
+import { useGatewayAudience } from "@/hooks/use-gateway-audience";
 
 export type ClassTrack = "basic_training" | "advanced_training";
 
@@ -67,7 +66,7 @@ function exhaustiveFallback(x: never, fallback: CohortPublicState): CohortPublic
  * always means "publicly open to register", with no third gate to get wrong.
  */
 export function cohortPublicEnrollment(
-  c: Pick<PublicCohort, "registration_status">,
+  c: Pick<PublicCohort, "registration_status">
 ): CohortPublicState {
   switch (c.registration_status) {
     case "register_now":
@@ -94,7 +93,9 @@ export function isRegisterable(c: Pick<PublicCohort, "registration_status">): bo
  * detail page uses, so listing and detail can never disagree. The gateway has already
  * filtered to published, not-yet-ended cohorts.
  */
-export function enrollmentStateOf(cohorts: readonly PublicCohort[] | null | undefined): EnrollmentState {
+export function enrollmentStateOf(
+  cohorts: readonly PublicCohort[] | null | undefined
+): EnrollmentState {
   const list = cohorts ?? [];
   if (list.some((c) => cohortPublicEnrollment(c) === "open")) return "open";
   if (list.some((c) => cohortPublicEnrollment(c) === "coming_soon")) return "coming_soon";
@@ -167,13 +168,19 @@ async function getJson<T>(path: string): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/${path}`, {
-      headers: { apikey: ANON_KEY, "Content-Type": "application/json" },
-      signal: controller.signal,
-    });
+    // Via publicGatewayFetch so a signed-in member's token is forwarded: these
+    // gateways gate the authed-only extras (cohort status/capacity/timezone,
+    // client kind/status, project phase) behind an "authenticated" caller and
+    // fail-safe to anon, so an apikey-only fetch silently withholds the extras this
+    // hook's own types promise members (PublicCohort.status/capacity/timezone — the
+    // #505 regression class). A logged-out visitor sends no token and gets the §6
+    // anon set, unchanged.
+    const res = await publicGatewayFetch(path, { signal: controller.signal });
     if (!res.ok) {
       // Surface a status-bearing error so the caller can distinguish 404 from 5xx.
-      const err = new Error(`Request to ${path} failed (${res.status})`) as Error & { status?: number };
+      const err = new Error(`Request to ${path} failed (${res.status})`) as Error & {
+        status?: number;
+      };
       err.status = res.status;
       throw err;
     }
@@ -244,17 +251,19 @@ interface PublicProjectOpeningsResponse {
  * Reads the `public-project-openings` gateway (which owns the anon field set), NOT
  * the authed project service — anon has no table grants (A6). A distinct query key
  * from the authed ProjectOpeningsPage's own fetch (`["public-project-openings"]`)
- * so the two differently-shaped payloads never share a cache entry.
+ * so the two differently-shaped payloads never share a cache entry. The audience
+ * segment (ADR 20261218) keeps an authed member's richer payload off the anon entry.
  */
 export function usePublicProjectOpenings() {
+  const audience = useGatewayAudience();
   return useQuery({
-    queryKey: ["public-project-openings", "catalog"] as const,
+    queryKey: ["public-project-openings", "catalog", audience] as const,
     queryFn: async () => {
       const data = await getJson<PublicProjectOpeningsResponse>("public-project-openings");
       const clientById = new Map((data.clients ?? []).map((c) => [c.id, c]));
       return (data.projects ?? []).map((p) => ({
         ...p,
-        client: p.client_id ? clientById.get(p.client_id) ?? null : null,
+        client: p.client_id ? (clientById.get(p.client_id) ?? null) : null,
       }));
     },
   });
@@ -262,13 +271,14 @@ export function usePublicProjectOpenings() {
 
 /** One published class by slug (outline + cohorts). `null` when not found (404). */
 export function usePublicClassDetail(slug: string | undefined) {
+  const audience = useGatewayAudience();
   return useQuery({
-    queryKey: ["public-class-detail", slug ?? "none"] as const,
+    queryKey: ["public-class-detail", slug ?? "none", audience] as const,
     enabled: !!slug,
     queryFn: async () => {
       try {
         return await getJson<{ class: PublicClassDetail; cohorts: PublicCohort[] }>(
-          `public-class-detail?slug=${encodeURIComponent(slug!)}`,
+          `public-class-detail?slug=${encodeURIComponent(slug!)}`
         );
       } catch (e) {
         if ((e as { status?: number }).status === 404) return null;

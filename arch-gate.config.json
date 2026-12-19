@@ -73,9 +73,30 @@
     {
       "name": "Displayed stats must be live-derived, never read a stored counter table",
       "include": ["src/**"],
-      "exclude": ["src/integrations/**", "**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "src/test/**", "**/*.md"],
-      "forbid": ["\\.from\\(\\s*['\"](course_completion_stats|network_stats_snapshots|welcome_flow_stats)['\"]"],
+      "exclude": [
+        "src/integrations/**",
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}",
+        "src/test/**",
+        "**/*.md"
+      ],
+      "forbid": [
+        "\\.from\\(\\s*['\"](course_completion_stats|network_stats_snapshots|welcome_flow_stats)['\"]"
+      ],
       "message": "A displayed stat is being wired to a stored/denormalized counter table (course_completion_stats / network_stats_snapshots / welcome_flow_stats). Those freeze when their refresh job stops and drift when they have two writers (ADR-0050: Platform Signups sat at 768 for months because its snapshot's cron wasn't running). Read the LIVE count via the owning RPC — get_network_stats / get_course_completion_counts / get_welcome_flow_completion_count (requirements §6.13) — which counts the source-of-truth rows (profiles / journey_progress / course_completions / profiles.welcome_flow_completed_at)."
+    },
+    {
+      "name": "Auth-aware public gateway reads go through publicGatewayFetch",
+      "include": ["src/**"],
+      "exclude": [
+        "src/lib/edge/publicGatewayFetch.ts",
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}",
+        "src/test/**",
+        "**/*.md"
+      ],
+      "forbid": ["functions/v1/public-(project-openings|project-detail|class-detail)"],
+      "message": "A raw fetch to an auth-aware public gateway (public-project-openings / public-project-detail / public-class-detail — the gateways that import _shared/public-visibility.ts and resolve an auth STATE; public-courses is auth-INVARIANT and intentionally not listed). These gateways return authed-only fields — per-project application COUNTS, project.phase, client.kind, cohort status/capacity/timezone — ONLY to an 'authenticated' caller, and FAIL-SAFE to anon on a missing token (owasp). A hand-rolled `fetch` that sends only the anon apikey therefore makes those fields SILENTLY vanish for signed-in members with no error — the #505 regression where every open project's applied-people count dropped to zero (ADR 20261218-public-gateway-token-forwarding). Call `publicGatewayFetch(functionPath, init?)` from src/lib/edge/publicGatewayFetch.ts: it is the single owner of these reads and always forwards the member's token when a session exists (and nothing when anon, so the public page still works). The named set is kept in sync with the auth-aware gateways by src/test/smoke/arch-gate-auth-gateway-coverage.smoke.test.ts."
     },
     {
       "name": "projects reads use explicit columns, never select('*')",
@@ -94,7 +115,14 @@
     {
       "name": "welcome_flow_completed_at has exactly one writer",
       "include": ["src/**", "supabase/functions/**"],
-      "exclude": ["src/integrations/**", "src/services/profile.service.ts", "**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "src/test/**", "**/*.md"],
+      "exclude": [
+        "src/integrations/**",
+        "src/services/profile.service.ts",
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}",
+        "src/test/**",
+        "**/*.md"
+      ],
       "forbid": ["welcome_flow_completed_at\\s*:"],
       "message": "An object-literal write to welcome_flow_completed_at outside its single owner. This column is set ONCE, server-side, by the mark_welcome_flow_complete() SECURITY DEFINER RPC, reached only through ProfileService.markWelcomeFlowComplete (ADR 20261009-welcome-flow-data-model, requirements §6.5). A second writer breaks set-once and is the ADR-0050 two-writer class. Reads (profile.welcome_flow_completed_at) are fine; only a `welcome_flow_completed_at:` assignment is forbidden. The generic updateFields allow-list must never include it."
     },

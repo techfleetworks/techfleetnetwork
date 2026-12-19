@@ -30,6 +30,13 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: vi.fn(), rpc: vi.fn() },
 }));
 
+// getProjectDetailPublic now reads the session via publicGatewayFetch → getSessionSafe
+// (ADR 20261218) to forward a member's bearer token. These tests run the anon path (no
+// session), so the URL + payload assertions below are unchanged by token forwarding.
+vi.mock("@/lib/auth/session-port", () => ({
+  getSessionSafe: vi.fn().mockResolvedValue(null),
+}));
+
 // The four operational columns are column-scoped away from `authenticated` (ADR-0056) and must NEVER
 // appear in a frontend projects select — they come only from get_project_internal_links / the
 // service-role edge function. A frontend read that names one fails 42501/403 (the ADR-0065 outage).

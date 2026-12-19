@@ -9,6 +9,11 @@ import { QueryClient, QueryClientProvider } from "@/lib/react-query";
 vi.mock("@/components/HandoffPanel", () => ({ HandoffPanel: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    // cached-session.ts subscribes at module load — mock must expose auth (ADR 20261218).
+    auth: {
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      getSession: async () => ({ data: { session: null }, error: null }),
+    },
     from: () => ({
       select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }),
     }),
