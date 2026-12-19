@@ -36,9 +36,16 @@ vi.mock("@/hooks/use-milestone-reference", async () => {
   const actual = await vi.importActual<any>("@/hooks/use-milestone-reference");
   return {
     ...actual,
-    useMilestoneReference: () => ({ data: [
-      { milestone_name: "Discovery", deliverables: ["Research plan"], skills: ["Interviewing"], activities: ["Stakeholder interviews"] },
-    ] }),
+    useMilestoneReference: () => ({
+      data: [
+        {
+          milestone_name: "Discovery",
+          deliverables: ["Research plan"],
+          skills: ["Interviewing"],
+          activities: ["Stakeholder interviews"],
+        },
+      ],
+    }),
     computeMilestoneData: (milestones: string[]) => ({
       deliverables: milestones.length ? ["Research plan"] : [],
       skills: milestones.length ? ["Interviewing"] : [],
@@ -60,16 +67,33 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 type Row = Record<string, unknown>;
 const fixtures: { clients: Row[]; projects: Row[]; activeOnly: boolean; lastDeleteId?: string } = {
   clients: [
-    { id: "c1", name: "Acme Co", status: "active", logo_url: "", website: "https://acme.test", primary_contact: "Ada", mission: "Do good", project_summary: "Phase 1 work" },
+    {
+      id: "c1",
+      name: "Acme Co",
+      status: "active",
+      logo_url: "",
+      website: "https://acme.test",
+      primary_contact: "Ada",
+      mission: "Do good",
+      project_summary: "Phase 1 work",
+    },
     { id: "c2", name: "Stale Inc", status: "archived" },
   ],
   projects: [
     {
-      id: "p1", client_id: "c1", project_type: "website_design", phase: "phase_1",
-      team_hats: ["Designer"], project_status: "recruiting", current_phase_milestones: ["Discovery"],
-      friendly_name: "Marketing Site", description: "Build it", created_by: "admin-1",
+      id: "p1",
+      client_id: "c1",
+      project_type: "website_design",
+      phase: "phase_1",
+      team_hats: ["Designer"],
+      project_status: "recruiting",
+      current_phase_milestones: ["Discovery"],
+      friendly_name: "Marketing Site",
+      description: "Build it",
+      created_by: "admin-1",
       requires_interview: true,
-      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     },
   ],
   activeOnly: false,
@@ -79,10 +103,13 @@ vi.mock("@/integrations/supabase/client", () => {
   const buildClientsQuery = () => {
     const chain: any = {
       _filters: {} as Record<string, unknown>,
-      eq(col: string, val: unknown) { this._filters[col] = val; return this; },
+      eq(col: string, val: unknown) {
+        this._filters[col] = val;
+        return this;
+      },
       order() {
         const rows = fixtures.clients.filter((c) =>
-          Object.entries(chain._filters).every(([k, v]) => c[k] === v),
+          Object.entries(chain._filters).every(([k, v]) => c[k] === v)
         );
         return Promise.resolve({ data: rows, error: null });
       },
@@ -94,6 +121,11 @@ vi.mock("@/integrations/supabase/client", () => {
   });
   return {
     supabase: {
+      // cached-session.ts subscribes at module load — mock must expose auth (ADR 20261218).
+      auth: {
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+        getSession: async () => ({ data: { session: null }, error: null }),
+      },
       from: (table: string) => ({
         select: () => (table === "clients" ? buildClientsQuery() : buildProjectsQuery()),
         delete: () => ({
@@ -110,7 +142,9 @@ vi.mock("@/integrations/supabase/client", () => {
 
 // ---------- Helpers ----------
 function renderWithProviders(ui: React.ReactElement, route = "/admin/clients?tab=projects") {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[route]}>
@@ -120,7 +154,7 @@ function renderWithProviders(ui: React.ReactElement, route = "/admin/clients?tab
           <Route path="/login" element={<div>Login</div>} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -130,16 +164,27 @@ describe("Admin Projects (BDD PROJECT-001..007)", () => {
     vi.clearAllMocks();
     fixtures.projects = [
       {
-        id: "p1", client_id: "c1", project_type: "website_design", phase: "phase_1",
-        team_hats: ["Designer"], project_status: "recruiting", current_phase_milestones: ["Discovery"],
-        friendly_name: "Marketing Site", description: "Build it", created_by: "admin-1",
+        id: "p1",
+        client_id: "c1",
+        project_type: "website_design",
+        phase: "phase_1",
+        team_hats: ["Designer"],
+        project_status: "recruiting",
+        current_phase_milestones: ["Discovery"],
+        friendly_name: "Marketing Site",
+        description: "Build it",
+        created_by: "admin-1",
         requires_interview: true,
-        created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       },
     ];
     fixtures.lastDeleteId = undefined;
     mockUseAuth.mockReturnValue({
-      user: { id: "admin-1" }, session: {}, loading: false, profileLoaded: true,
+      user: { id: "admin-1" },
+      session: {},
+      loading: false,
+      profileLoaded: true,
     });
     mockUseAdmin.mockReturnValue({ isAdmin: true, loading: false });
   });
@@ -186,7 +231,9 @@ describe("Admin Projects (BDD PROJECT-001..007)", () => {
   it("PROJECT-005: Active-clients query path returns only Active clients", async () => {
     // Mirrors the form's filter: .from('clients').select('*').eq('status','active')
     const { supabase } = await import("@/integrations/supabase/client");
-    const result = await (supabase.from("clients").select("*") as any).eq("status", "active").order("name");
+    const result = await (supabase.from("clients").select("*") as any)
+      .eq("status", "active")
+      .order("name");
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(1);
     expect((result.data as any[])[0].name).toBe("Acme Co");
@@ -216,12 +263,22 @@ describe("Admin Projects (BDD PROJECT-001..007)", () => {
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/admin/clients"]}>
           <Routes>
-            <Route path="/admin/clients" element={<AdminRoute><ClientsPage /></AdminRoute>} />
-            <Route path="/access-denied" element={<div data-testid="access-denied-page">Access Denied</div>} />
+            <Route
+              path="/admin/clients"
+              element={
+                <AdminRoute>
+                  <ClientsPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/access-denied"
+              element={<div data-testid="access-denied-page">Access Denied</div>}
+            />
             <Route path="/login" element={<div>Login</div>} />
           </Routes>
         </MemoryRouter>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
 
     expect(await screen.findByTestId("access-denied-page")).toBeInTheDocument();
