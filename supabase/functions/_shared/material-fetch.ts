@@ -17,6 +17,11 @@ import {
   FigmaResponseTooLarge,
   parseFigmaUrl,
 } from "../handoff-produce/figma.ts";
+import { getFigmaToken } from "./figma-health.ts";
+
+// Re-export the typed Figma auth failure so the two review surfaces (fleety-review, techfleet-chat)
+// import it from the SAME shared material module they already use — one import surface, no drift.
+export { FigmaAuthError } from "../handoff-produce/figma.ts";
 
 /** Hosts we will fetch a member's material from. NOTHING else. */
 export const ALLOWED_MATERIAL_HOSTS = [
@@ -147,7 +152,7 @@ export async function fetchMaterialText(
   if (figma) {
     // Uses the Figma PAT already in prod (hand-off uses FIGMA_TOKEN), zero new config.
     // FLEETY_FIGMA_TOKEN is an optional override for a Fleety-specific PAT later.
-    const figmaToken = Deno.env.get("FLEETY_FIGMA_TOKEN") || Deno.env.get("FIGMA_TOKEN");
+    const figmaToken = getFigmaToken();
     if (!figmaToken) {
       throw new Error(
         "figma: reading Figma boards isn't enabled yet — paste the key content or describe the board instead"

@@ -1058,6 +1058,9 @@ jobs:
             supabase/functions/techfleet-chat/prompt.test.ts \
             supabase/functions/techfleet-chat/degrade.test.ts \
             supabase/functions/_shared/material-fetch.test.ts \
+            supabase/functions/_shared/figma-health.test.ts \
+            supabase/functions/fleety-review/lib.test.ts \
+            supabase/functions/techfleet-chat/material-frame.test.ts \
             supabase/functions/_shared/freescout.test.ts \
             supabase/functions/_shared/gemini-embed.test.ts \
             supabase/functions/_shared/idempotency.test.ts \

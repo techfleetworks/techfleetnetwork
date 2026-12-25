@@ -58,7 +58,19 @@ export function validateReviewInput(raw: unknown): ValidationResult {
     try {
       assertReviewUrlAllowed(m.value);
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : "invalid material URL" };
+      const em = e instanceof Error ? e.message : "invalid material URL";
+      // A link to a site we don't fetch is not a dead end — it's a nudge to a path that works. Keep
+      // the hard SSRF rejections (IP-literal, credentials, non-https) verbatim; soften ONLY the
+      // "host not allow-listed" case into member guidance (the "other kinds of files" fallback).
+      if (/not allow-listed/.test(em)) {
+        return {
+          ok: false,
+          error:
+            "I can open Figma links and Tech Fleet guide pages directly. For anything else — a Google " +
+            "Doc, Notion, a PDF, and so on — paste the text here (or attach the file) and I'll review it.",
+        };
+      }
+      return { ok: false, error: em };
     }
   }
   return { ok: true, input: r as ReviewInput };

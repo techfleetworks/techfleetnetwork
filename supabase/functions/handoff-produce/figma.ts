@@ -147,6 +147,30 @@ export class FigmaResponseTooLarge extends Error {
   }
 }
 
+/**
+ * The Figma credential itself is bad — expired, revoked, or wrong (HTTP 401, or a 403 whose body
+ * says the token is invalid). This is OURS to fix (rotate the PAT), NOT the member's board or its
+ * sharing — so it is a DISTINCT type from a board-not-shared 403/404 (which the member resolves by
+ * sharing the board). Callers map it to an honest "this is on our end" message and fire an ops
+ * alert; it is NOT retryable (a dead token won't come back on retry). The token is never carried in
+ * this error (only the status + Figma's own reason), so it can't leak into logs or member text.
+ */
+export class FigmaAuthError extends Error {
+  readonly status: number;
+  constructor(status: number, detail?: string) {
+    super(`figma auth failed (HTTP ${status})${detail ? `: ${detail}` : ""}`);
+    this.name = "FigmaAuthError";
+    this.status = status;
+  }
+}
+
+/** Figma returns 401 (and sometimes a 403 body that names the token) when the PAT itself is bad —
+ *  as opposed to a 403/404 for a board the token simply can't see. Matches only the token signal.
+ *  Literal single spaces (Figma's own wording, e.g. "Invalid token") — no `+` quantifiers, so it is
+ *  linear-time by construction (no ReDoS) over the bounded 300-char body slice. */
+const INVALID_TOKEN_BODY =
+  /invalid token|expired token|revoked token|token (?:is )?(?:invalid|expired|revoked)|not a valid token/i;
+
 /** Read a JSON response under a hard byte cap, aborting the stream early if the body exceeds it so a
  *  giant payload can never be fully buffered into memory. Falls back to res.json() if unstreamable. */
 export async function readJsonCapped(res: Response, cap: number): Promise<unknown> {
@@ -208,10 +232,19 @@ async function figmaGet(path: string, token: string): Promise<unknown> {
         }
         throw new Error(`figma HTTP ${res.status} after ${MAX_RETRIES} attempts`);
       }
+      // The token itself is bad — distinct from a board the token can't see (403/404 → the member
+      // shares the board). 401 is unambiguous; a 403 is auth ONLY when Figma's body names the token,
+      // otherwise it falls through to the generic path (board-not-shared guidance). Never retried.
+      if (res.status === 401) throw new FigmaAuthError(401);
+      if (res.status === 403) {
+        const body = (await res.text()).slice(0, 300);
+        if (INVALID_TOKEN_BODY.test(body)) throw new FigmaAuthError(403, "invalid token");
+        throw new Error(`figma HTTP 403: ${body.slice(0, 200)}`);
+      }
       if (!res.ok) throw new Error(`figma HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
       return await readJsonCapped(res, MAX_FIGMA_RESPONSE_BYTES);
     } catch (e) {
-      if (e instanceof FigmaResponseTooLarge) throw e; // won't shrink on retry -> fail fast
+      if (e instanceof FigmaResponseTooLarge || e instanceof FigmaAuthError) throw e; // not retryable
       lastErr = e;
       if (attempt < MAX_RETRIES)
         await sleep(400 * 2 ** (attempt - 1) + Math.floor(Math.random() * 300));

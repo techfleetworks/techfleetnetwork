@@ -44,3 +44,24 @@ Deno.test(
     assertStringIncludes(out, "do not comply");
   }
 );
+
+Deno.test(
+  "tal-9000: when a dead Figma token is the SOLE reason, the frame is honest (our end, never blame sharing)",
+  () => {
+    const parts = [
+      "--- Shared link: https://figma.com/design/abc (Fleety's Figma connection is temporarily down on our end) ---",
+    ];
+    const out = frameMaterialContext(parts, false, { ourSideFigmaOutage: true });
+    // Still the anti-fabrication guard — no content means no invented review.
+    assertStringIncludes(out, "COULD NOT BE READ");
+    assertStringIncludes(out, "strictly forbidden");
+    // Honest about whose problem it is, and still offers a path that works now.
+    assertStringIncludes(out, "YOUR end");
+    assertStringIncludes(out, "paste");
+    // Must NOT tell the member to fix THEIR sharing for OUR outage (the misleading guidance).
+    assert(
+      !/Anyone with the link/.test(out),
+      "our-side outage must not send the member to change their sharing settings"
+    );
+  }
+);
