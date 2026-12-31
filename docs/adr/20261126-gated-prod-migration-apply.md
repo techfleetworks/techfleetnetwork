@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-26
 - Deciders: TechFleet (owner)
-- Supersedes: [ADR-0045](0045-auto-apply-migrations-on-merge.md) (unattended auto-apply on merge to `main`)
+- Supersedes: [ADR-0045](0045-auto-apply-migrations-on-merge.md) (unattended auto-apply on merge to `main`); supersedes-in-part [ADR 20261211](20261211-close-migration-apply-gaps.md) (which hardened ADR-0045's now-deleted on-merge applier — its `repair` mode is ported into `apply-migrations-prod.yml`; the CI guards it added remain live)
 - Related: `.github/workflows/apply-migrations-prod.yml` (the new applier), `.github/workflows/deploy-migrations.yml` (deleted here — the superseded on-merge applier), ADR-0036 / `scripts/ci/check-db-schema-present.mjs` + the `db-schema-gate` job in `ci.yml` (the pre-merge detector this closes the loop on), `ci.yml` `migration-smoke` (the from-scratch proof), ADR-0026 / `supabase/migrations/CLAUDE.md` (expand/contract — why applying before the code ships is safe), `docs/architecture/audit-2026-08/migration-auto-apply.md` (the activation runbook, rewritten here). Skills: `release-deployment-safety`, `pattern-selector`, `compliance-data-lifecycle`, `sre-operational-readiness`.
 
 ## Context and problem statement
@@ -18,7 +18,7 @@ Why hand-apply is structurally required today:
 - ADR-0036's **`db-schema-gate`** runs on every migration-touching PR and **fails closed if any object the
   PR's migrations declare is absent from prod** (it exists because migration `20260809161000` was committed
   but never applied, causing the Discord PGRST202 outage). So a brand-new migration's PR is **red until prod
-  already has its objects**. The gate is a *pre-merge* gate.
+  already has its objects**. The gate is a _pre-merge_ gate.
 - ADR-0045 tried to fix the manual apply by auto-applying on **merge to `main`** (`deploy-migrations.yml`,
   `on: push`). But an on-merge applier runs **after** merge, and the gate blocks merge **before** it. The two
   never meet: a new migration can't merge (gate red) to trigger the on-merge apply that would make the gate
@@ -26,7 +26,7 @@ Why hand-apply is structurally required today:
   `SUPABASE_DB_PASSWORD` secret, ledger never bootstrapped), so hand-apply remained the only path.
 
 So the real missing capability is not "apply on merge." It is **a way to apply a PR's migrations to prod
-*before* merge, reliably and without a password on a laptop, with a human still approving the prod DDL.**
+_before_ merge, reliably and without a password on a laptop, with a human still approving the prod DDL.**
 Once that apply has run, `db-schema-gate` goes green and the PR merges normally.
 
 There is also an active trap: **activating ADR-0045 as written is now unsafe.** Any applier needs
@@ -40,9 +40,9 @@ the foot-gun the hand-apply rule guards against. We cannot add the secret and le
   so `db-schema-gate` can then pass. This is the crux.
 - **Keep a human in the loop on every prod DDL apply.** The owner's bar: a person approves each apply; the
   mechanics (CLI, auth, project ref) are automated and the password is a stored secret, never typed locally.
-  This is a *stricter* bar than ADR-0045's "no human gate," chosen deliberately.
+  This is a _stricter_ bar than ADR-0045's "no human gate," chosen deliberately.
 - **Do not weaken any existing safety.** `db-schema-gate`, `migration-smoke`, expand/contract (ADR-0026),
-  and RLS/auth/validation all stay exactly as they are. The goal is reliable, low-friction *applying*, not
+  and RLS/auth/validation all stay exactly as they are. The goal is reliable, low-friction _applying_, not
   letting unapplied or unsafe schema merge.
 - **No unattended prod DDL.** No apply may run from a `push`/`pull_request` trigger. The only way prod DDL
   runs is a human dispatch **plus** an environment approval.
@@ -51,11 +51,11 @@ the foot-gun the hand-apply rule guards against. We cannot add the secret and le
 
 ## Considered options
 
-1. **Keep hand-applying locally (status quo).** Rejected: it *is* the friction. It needs the prod password
+1. **Keep hand-applying locally (status quo).** Rejected: it _is_ the friction. It needs the prod password
    on a laptop, it stalls every migration PR (PR #534 today), and "remember to run the push" is one forgotten
    step from the next drift.
 2. **Activate ADR-0045 as written — unattended auto-apply on merge.** Rejected twice over: (a) it cannot
-   resolve the ordering — on-merge is too late for a *pre-merge* gate, so it never unblocks a new migration
+   resolve the ordering — on-merge is too late for a _pre-merge_ gate, so it never unblocks a new migration
    PR; (b) it applies prod DDL with **no human gate**, which the owner has explicitly ruled out, and merely
    adding the secret it needs silently switches that unattended path on.
 3. **Reviewer-gated apply, dispatched pre-merge, behind a protected `production` Environment (chosen).** A
@@ -85,16 +85,16 @@ The normal flow for a migration PR becomes:
    after approval is `SUPABASE_DB_PASSWORD` exposed and `supabase db push` runs. It applies only migrations
    the remote ledger has not seen, in version order. A **branch-freshness guard** fails the job closed if the
    dispatched ref is diverged from `origin/main` (prevents reverse ledger drift — see below). To see the exact
-   pending set *before* approving, dispatch `mode=dry-run` first and read its log: the in-job dry-run runs
-   *after* approval, so it is a logged preview, **not** a gate.
+   pending set _before_ approving, dispatch `mode=dry-run` first and read its log: the in-job dry-run runs
+   _after_ approval, so it is a logged preview, **not** a gate.
 4. Prod now has the objects. **Re-run `db-schema-gate`** (re-run the CI job / push an empty commit) — it goes
    **green**. The PR merges normally. Nothing applies on merge; there is no on-merge apply step.
 
-Why this is safe to run *before* the code merges (not a regression):
+Why this is safe to run _before_ the code merges (not a regression):
 
 - Expand/contract (ADR-0026, `supabase/migrations/CLAUDE.md`) already **requires every migration to be safe
   to apply while the old app code is still running** — a `db push` was never atomic with the frontend/edge
-  deploy, so "schema live before its code" is the model migrations are *already* written for. Applying
+  deploy, so "schema live before its code" is the model migrations are _already_ written for. Applying
   pre-merge is the same ordering the convention assumes; it does not introduce a new hazard.
 - `migration-smoke` (blocking) has already proven the migration applies cleanly from scratch before anyone
   can dispatch the apply.
@@ -115,11 +115,11 @@ The workflow references these; the owner creates them in GitHub:
 3. **Deployment branches policy: leave it permissive (all branches), do NOT restrict to `main`.** The apply
    runs **on PR branches** by design (pre-merge), so a `main`-only branch policy would block the exact flow
    this ADR enables. The required reviewer — not a branch restriction — is the control.
-4. **Add `SUPABASE_DB_PASSWORD` as an *environment* secret on `production` — NOT at repo scope** (Supabase →
+4. **Add `SUPABASE_DB_PASSWORD` as an _environment_ secret on `production` — NOT at repo scope** (Supabase →
    Settings → Database → Database password). Scoping it to the environment means it is exposed only after the
-   reviewer approves; a repo-scoped copy would let a dispatch run prod DDL *without* the approval gate, so do
+   reviewer approves; a repo-scoped copy would let a dispatch run prod DDL _without_ the approval gate, so do
    not create one. `SUPABASE_ACCESS_TOKEN` already exists as a repo secret and is reused.
-5. **Confirm the gate is live, once:** GitHub silently creates a missing environment with *no* reviewers, so
+5. **Confirm the gate is live, once:** GitHub silently creates a missing environment with _no_ reviewers, so
    after setup, dispatch one run and confirm it **pauses for approval**. If it runs without pausing, the
    required reviewer is missing or the password is repo-scoped — fix before trusting the gate. The approver
    should also check the dispatched ref does **not** modify `.github/workflows/apply-migrations-prod.yml`
@@ -156,7 +156,7 @@ The workflow references these; the owner creates them in GitHub:
 - **Reverse drift from an applied-then-abandoned branch.** Applying pre-merge writes the branch's migration
   versions into prod's ledger. If that PR is then abandoned, or its migration is rewritten/renamed/
   re-timestamped, prod holds a migration that is not on `main` — and `db-schema-gate` (which only detects
-  objects *missing* from prod) cannot see it; the next `db push` can then fail on a ledger mismatch. Mitigated,
+  objects _missing_ from prod) cannot see it; the next `db push` can then fail on a ledger mismatch. Mitigated,
   not eliminated: the **branch-freshness guard** fails closed on a ref diverged from `origin/main` (catching
   the stale/rewritten-branch case), and the runbook instructs a `dry-run` on `main` after any abandoned or
   rewritten migration PR to surface divergence early. The residual (abandoning a fresh branch whose migration
@@ -168,7 +168,7 @@ The workflow references these; the owner creates them in GitHub:
   GitHub environments gate a job, not a step, so binding the approval to a pre-computed diff would need a
   second job; the separate-dry-run habit gives the same visibility at lower complexity.
 - **The human gate depends on owner config being correct.** A missing required reviewer, or a repo-scoped
-  copy of the password, makes the apply fail *open*. The workflow can't enforce this from inside, so setup
+  copy of the password, makes the apply fail _open_. The workflow can't enforce this from inside, so setup
   step 5 requires confirming the first run pauses for approval. Accepted and documented; it is the same trust
   placed in every protected-environment deploy.
 
@@ -209,15 +209,15 @@ Real guarantee:         the human gate is held by the GitHub Environment require
 
 ## Release-safety evidence ledger (release-deployment-safety)
 
-| Claim | State | Re-runnable source / limitation |
-|---|---|---|
-| Applying a migration pre-merge is backward-compatible with running old code | `documented` | ADR-0026 + `supabase/migrations/CLAUDE.md` require it; `migration-smoke` proves from-scratch apply. Limit: presence/shape still per ADR-0036 (presence) + migration-smoke (applies), not column-type diff. |
-| The apply only ever runs with a human approval | `reported` | `apply-migrations-prod.yml` declares `environment: production`; the *approval* is enforced by the owner-created required reviewer on that environment, not by the YAML. Becomes `observed` once the environment exists and a run pauses for approval. |
-| Prod DDL can never run unattended (no push/PR trigger) | `observed` | `apply-migrations-prod.yml` has only `workflow_dispatch`; grep the file for `on:` — no `push`/`pull_request`. `deploy-migrations.yml` (the only `on: push` applier) is deleted in this change. |
-| Prod cannot silently fall behind `main` | `documented` | `db-schema-gate` blocks merge until prod has the objects (ADR-0036); `config-preflight.yml` daily sweep is the post-merge detector. Limit: the gate is one-directional (missing-only), so prod being *ahead* of main from an abandoned pre-merge apply is NOT detected — mitigated by the branch-freshness guard + a `dry-run` on main after an abandoned PR, accepted otherwise. |
-| A stale/rewritten branch can't push migrations absent from main | `observed` | `apply-migrations-prod.yml` guard step: `git merge-base --is-ancestor origin/main HEAD` fails closed on a diverged ref (push/bootstrap modes). |
-| The dry-run previews the exact set the reviewer approves | `not-assessed` → false as stated | The in-job dry-run runs *after* approval and does not gate; honest flow is "dispatch dry-run, read it, then dispatch push." Documented, not claimed as a gate. |
-| Rollback | `documented` | Forward-only + expand/contract: a bad expand is undone by a later forward contract/fix migration, never an in-place drop of live data (ADR-0026). No automatic rollback step; this matches the repo's existing model. |
+| Claim                                                                       | State                            | Re-runnable source / limitation                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Applying a migration pre-merge is backward-compatible with running old code | `documented`                     | ADR-0026 + `supabase/migrations/CLAUDE.md` require it; `migration-smoke` proves from-scratch apply. Limit: presence/shape still per ADR-0036 (presence) + migration-smoke (applies), not column-type diff.                                                                                                                                                                        |
+| The apply only ever runs with a human approval                              | `reported`                       | `apply-migrations-prod.yml` declares `environment: production`; the _approval_ is enforced by the owner-created required reviewer on that environment, not by the YAML. Becomes `observed` once the environment exists and a run pauses for approval.                                                                                                                             |
+| Prod DDL can never run unattended (no push/PR trigger)                      | `observed`                       | `apply-migrations-prod.yml` has only `workflow_dispatch`; grep the file for `on:` — no `push`/`pull_request`. `deploy-migrations.yml` (the only `on: push` applier) is deleted in this change.                                                                                                                                                                                    |
+| Prod cannot silently fall behind `main`                                     | `documented`                     | `db-schema-gate` blocks merge until prod has the objects (ADR-0036); `config-preflight.yml` daily sweep is the post-merge detector. Limit: the gate is one-directional (missing-only), so prod being _ahead_ of main from an abandoned pre-merge apply is NOT detected — mitigated by the branch-freshness guard + a `dry-run` on main after an abandoned PR, accepted otherwise. |
+| A stale/rewritten branch can't push migrations absent from main             | `observed`                       | `apply-migrations-prod.yml` guard step: `git merge-base --is-ancestor origin/main HEAD` fails closed on a diverged ref (push/bootstrap modes).                                                                                                                                                                                                                                    |
+| The dry-run previews the exact set the reviewer approves                    | `not-assessed` → false as stated | The in-job dry-run runs _after_ approval and does not gate; honest flow is "dispatch dry-run, read it, then dispatch push." Documented, not claimed as a gate.                                                                                                                                                                                                                    |
+| Rollback                                                                    | `documented`                     | Forward-only + expand/contract: a bad expand is undone by a later forward contract/fix migration, never an in-place drop of live data (ADR-0026). No automatic rollback step; this matches the repo's existing model.                                                                                                                                                             |
 
 ## Confirmation
 
