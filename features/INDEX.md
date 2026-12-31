@@ -52,6 +52,7 @@ no audience mapping fails `check-bdd-runner`):
 | partial    | 4 / 7        | auth-rebuild         | [activity-log](../src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature)    | anonymous, authenticated, admin |
 | executable | 3 / 3        | auth-rebuild         | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature)         | authenticated, admin            |
 | executable | 41 / 41      | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                   | anonymous, internal             |
+| pending    | 0 / 6        | auth-rebuild         | [data-access-bff](../src/features/auth-rebuild/data-access-bff.feature)                       | authenticated, admin            |
 | pending    | 0 / 9        | auth-rebuild         | [enumeration-resistance](../src/features/auth-rebuild/flows/enumeration-resistance.feature)   | anonymous, internal             |
 | executable | 21 / 21      | auth-rebuild         | [finish-joining](../src/features/auth-rebuild/flows/finish-joining.feature)                   | anonymous, admin                |
 | partial    | 35 / 45      | auth-rebuild         | [google-oauth](../src/features/auth-rebuild/flows/google-oauth.feature)                       | anonymous, authenticated, admin |
@@ -67,7 +68,7 @@ no audience mapping fails `check-bdd-runner`):
 | pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                 | anonymous, admin                |
 | pending    | 0 / 8        | auth-rebuild         | [sign-out](../src/features/auth-rebuild/flows/sign-out.feature)                               | authenticated, admin            |
 | partial    | 38 / 44      | auth-rebuild         | [sign-up](../src/features/auth-rebuild/flows/sign-up.feature)                                 | anonymous, admin                |
-| pending    | 0 / 8        | classes              | [cohort-publish-registration](../src/features/classes/cohort-publish-registration.feature)    | authenticated, admin            |
+| pending    | 0 / 9        | classes              | [cohort-publish-registration](../src/features/classes/cohort-publish-registration.feature)    | authenticated, admin            |
 | pending    | 0 / 3        | _shared              | [announcement-reach](../supabase/functions/_shared/email/announcement-reach.feature)          | admin, internal                 |
 | pending    | 0 / 9        | _shared              | [figma-extract](../supabase/functions/_shared/figma-extract.feature)                          | authenticated, partner          |
 | executable | 5 / 5        | _shared              | [html-to-text](../supabase/functions/_shared/html-to-text.feature)                            | authenticated, internal         |
@@ -83,7 +84,7 @@ no audience mapping fails `check-bdd-runner`):
 | pending    | 0 / 10       | resend-webhook       | [resend-webhook](../supabase/functions/resend-webhook/resend-webhook.feature)                 | api-consumer, internal          |
 | pending    | 0 / 13       | techfleet-chat       | [fleety-modes](../supabase/functions/techfleet-chat/fleety-modes.feature)                     | authenticated                   |
 
-**Totals: 33 features, 398 scenario definitions — 176 executable, 222 pending.**
+**Totals: 34 features, 404 scenario definitions — 176 executable, 228 pending.**
 
 > The 11 `auth-rebuild/flows/*` features are committed `@pending` specs authored from the Auth
 > Refactor Decision Record (D-1..D-80) + the D-72 value registry

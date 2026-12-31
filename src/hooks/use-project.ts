@@ -2,8 +2,11 @@
 // (the one owner of projects reads — decisions.md §1). Query keys are preserved verbatim from the
 // inline reads these replace, so cache identity and existing cross-surface invalidations keep
 // working — e.g. the apply page invalidates ["public-project-detail", projectId] after submit so the
-// public opening page's application count and applied-state refresh.
+// public opening page's application count and applied-state refresh. usePublicProjectDetail appends
+// an auth AUDIENCE segment after that key (ADR 20261218); it is last precisely so that prefix
+// invalidation still matches both the member and anon entries.
 import { useQuery } from "@/lib/react-query";
+import { useGatewayAudience } from "@/hooks/use-gateway-audience";
 import {
   getMemberProjectDetails,
   getProjectDetailPublic,
@@ -37,8 +40,7 @@ const keys = {
   clientProjects: () => ["projects"] as const,
   memberProjectDetails: (projectIds: string[]) => ["my-project-details", projectIds] as const,
   internalLinks: (projectId: string | undefined) => ["project-internal-links", projectId] as const,
-  submittedAppsProjects: (projectIds: string[]) =>
-    ["admin-projects-for-apps", projectIds] as const,
+  submittedAppsProjects: (projectIds: string[]) => ["admin-projects-for-apps", projectIds] as const,
   applyNowProjects: () => ["admin-all-apply-now-projects"] as const,
   analysisProject: (projectId: string | undefined) => ["analysis-project", projectId] as const,
   analysisCrossProject: () => ["analysis-cross-project-lookup"] as const,
@@ -59,10 +61,17 @@ export function useProjectForApplication(
   });
 }
 
-/** The public/anon opening-detail read (service-role edge function; safe for logged-out visitors). */
+/**
+ * The public/anon opening-detail read (service-role edge function; safe for logged-out visitors).
+ * public-project-detail is auth-aware (its "Applications Submitted" appCount is authed-only, ADR
+ * 20261218), and this page is served to anon AND members, so the cache key carries an audience
+ * segment — LAST, so the apply page's prefix invalidation (keys.publicDetail(projectId)) still
+ * matches both audiences — to keep a member's count off the stale anon entry after a login.
+ */
 export function usePublicProjectDetail(projectId: string | undefined) {
+  const audience = useGatewayAudience();
   return useQuery({
-    queryKey: keys.publicDetail(projectId),
+    queryKey: [...keys.publicDetail(projectId), audience] as const,
     queryFn: () => getProjectDetailPublic(projectId!),
     enabled: !!projectId,
   });

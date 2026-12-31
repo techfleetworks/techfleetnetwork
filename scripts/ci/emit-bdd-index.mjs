@@ -75,6 +75,11 @@ export const FEATURE_AUDIENCES = {
   // nonce refusal, and the revoked-vs-cannot-verify fail-safe. Authenticated members and admins carry a
   // bound session; anonymous users have none. Executable (not @pending).
   "src/features/auth-rebuild/session-binding.feature": ["authenticated", "admin"],
+  // BFF data-proxy authorization (PR 05b) — the data-plane sibling of session-binding: the BFF authorizes
+  // every data call for itself (deny-by-default, audience-scoped), a valid proof is not permission.
+  // Authenticated members and admins drive data operations; committed @pending until the realization slice
+  // (05b-ii) wires the edge endpoint and the owner assigns AUTH-BDD ids.
+  "src/features/auth-rebuild/data-access-bff.feature": ["authenticated", "admin"],
   // Feature 1.1 owner scenarios (settings-as-code under D-69) — admin changes settings via reviewed code;
   // 0504/0505 (@pending) are member/authenticated refresh-reuse scenarios whose behaviour lands with 3.3.
   "src/features/auth-rebuild/settings-as-code.feature": ["authenticated", "admin"],

@@ -44,10 +44,10 @@ Feature: Public class detail gateway (D-A)
     And no cohort exposes status, capacity, timezone or meeting_url
 
   @audience:anonymous @usecase:public-cohort-window @category:boundary @quality:functional @severity:high
-  Scenario: Only published, not-yet-ended cohorts are returned
-    Given a published class with one published future cohort and one ended cohort
+  Scenario: Only non-terminal, not-yet-ended cohorts are returned (publish is not a filter)
+    Given a published class with a future draft cohort, an ended cohort and a cancelled cohort
     When an anonymous visitor fetches the class via the gateway
-    Then only the not-yet-ended published cohort is returned
+    Then only the non-terminal, not-yet-ended cohort is returned, regardless of its publish status
 
   @audience:anonymous @usecase:public-class-curriculum @category:happy @quality:security @severity:high @status:planned
   Scenario: Anonymous visitor sees the curriculum field but no lesson bodies
@@ -85,7 +85,7 @@ Feature: Public class detail gateway (D-A)
 
   @audience:anonymous @usecase:public-class-empty @category:empty-overflow @quality:functional @severity:medium @status:planned
   Scenario: A published class with no open cohorts still renders
-    Given a published class with no published, not-yet-ended cohorts
+    Given a published class with no non-terminal, not-yet-ended cohorts
     When an anonymous visitor fetches the class via the gateway
     Then the class detail is returned with an empty cohorts list
 

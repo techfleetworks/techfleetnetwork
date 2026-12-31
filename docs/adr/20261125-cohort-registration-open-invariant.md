@@ -1,6 +1,10 @@
 # 20261125 — A cohort's registration is "open" from one source; opening it is impossible unless it would show open
 
-- Status: Accepted
+- Status: Accepted — the **publish half** of this invariant is SUPERSEDED by
+  20261214-cohort-registration-decouple-publish (born-published + the removed publish button turned the
+  "must be published" requirement into a trap for pre-existing draft cohorts). The one-source read side
+  and the `end_date >= today` ("not ended") half still stand; only `status='published'` was dropped from
+  the predicate, replaced by "not terminal (archived/cancelled)".
 - Date: 2026-11-25
 - Deciders: product owner (mdenner), engineering
 - Amends: ADR-0061 (cohort registration_status) — for the two OPEN states only
