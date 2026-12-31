@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-12",
+  "ref": "feat/auth-rebuild-confirm-lockout (vs origin/main c5ebfb979)",
+  "scope": "Auth rebuild PR 08b -- D-25 stranger-lockout RULED (owner 2026-12-12, \"lock the code, not the member\"). Follow-up to #557. The over-limit submit message goes M-CODE-FAIL -> M-TOO-MANY (the code is locked); the member can ALWAYS resend a fresh code immediately (decideResend unchanged -- cancelled bypass). AUTH-BDD-0083 un-@pended + executable; 0571/0581 over-limit message reconciled to M-TOO-MANY; 0572 (immediate resend) stands. Still pure-domain, inert behind auth_confirm (default OFF); edge fn / migration / React deferred.",
+  "files": [
+    "src/features/auth-rebuild/domain/confirm/confirm-code.ts",
+    "src/features/auth-rebuild/domain/confirm/confirm-messages.ts",
+    "src/features/auth-rebuild/domain/confirm/__tests__/confirm-code.test.ts",
+    "features/step_definitions/auth-confirm.steps.ts",
+    "src/features/auth-rebuild/flows/confirm-signup.feature",
+    "features/auth-rebuild/requirement-map.json",
+    "features/INDEX.md",
+    "features/bdd-index.json",
+    "docs/adr/20261212-auth-rebuild-confirm.md"
+  ],
+  "matrix": {
+    "files": 3,
+    "questions": 4,
+    "cells": 12,
+    "findings": 0,
+    "note": "3 code files (confirm-code.ts, confirm-code.test.ts, auth-confirm.steps.ts) x 4 questions, all 12 cells cleared with evidence. confirm-messages.ts was then pulled in to fix the 2 advisory notes the review surfaced (member copy + stale comment) -- a display-string + comment edit with no four-questions impact (no logic, no mapping change; M-TOO-MANY still maps to the pre-existing account_locked).",
+    "questions_detail": {
+      "boundary": "cleared -- the only behavioural change is one message literal in the pure domain decider (submitCode step 3). No rule in a handler/UI.",
+      "ownership": "cleared -- message->reason mapping stays single-sourced in confirm-messages.ts; M-TOO-MANY already mapped to existing account_locked; the closed 19-code list is NOT grown.",
+      "dependency": "cleared -- grep battery empty; no new import; now is still an injected parameter; no Date.now()/time literal.",
+      "error_handling": "cleared -- over-limit path still REPORTS (refuses before the engine, sentToEngine=false, records code_try_limit_reached); only the member-facing message changed."
+    }
+  },
+  "grep_battery": [
+    "rg -i (request|response|session|cookie|window|document|localStorage|fetch|axios) src/features/auth-rebuild/domain/confirm -> only words in comments; no HTTP/DOM symbols",
+    "rg (from .react|supabase|createClient) src/features/auth-rebuild/domain/confirm -> NO MATCHES",
+    "rg (catch\\(|.catch\\(|return null|false) src/features/auth-rebuild/domain/confirm -> NO MATCHES",
+    "rg (*1000|Date.now()|setTimeout) src/features/auth-rebuild/domain/confirm -> empty (no new time literal/const, no wall clock)",
+    "rg domain/confirm src --glob !**/auth-rebuild/** -> NO PRODUCTION IMPORTS (inert, flag OFF)",
+    "node scripts/ci/check-auth-rebuild-settings-single-source.mjs -> OK 28 files 0 violations",
+    "node scripts/ci/check-auth-rebuild-reason-codes-single-source.mjs -> OK 28 files 0 violations"
+  ],
+  "findings": [],
+  "advisories_fixed": [
+    {
+      "id": "A",
+      "file": "src/features/auth-rebuild/domain/confirm/confirm-messages.ts:43",
+      "note": "M-TOO-MANY member copy read \"ask for a new one later\" -- contradicts the ruling (immediate resend) and AUTH-BDD-0083 (\"right away\")",
+      "resolution": "FIXED -- copy now \"Too many tries, so this code is locked. Ask for a new one to keep going.\""
+    },
+    {
+      "id": "B",
+      "file": "src/features/auth-rebuild/domain/confirm/confirm-messages.ts:32",
+      "note": "trailing comment still said (D-25 -- @pending behaviour), stale after the ruling",
+      "resolution": "FIXED -- comment updated to cite the D-25 ruling (lock the code, not the member)"
+    }
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS, 8 changed files scanned, 0 violations, exit 0",
+  "other_gates": "typecheck (tsc --noEmit) exit 0; eslint changed .ts exit 0; vitest src/features/auth-rebuild/domain/confirm 23/23; cucumber 107 scenarios/434 steps pass (incl all 41 confirm, 0083 now executable); check-bdd-runner exit 0 (82 executable, auth surface live); check-auth-requirement-traceability exit 0 (51 executable/36 deferred, snapshot matches); bdd-index.json byte-identical",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch; PASS with 2 advisory notes on an out-of-diff file (confirm-messages.ts), both FIXED in this PR",
+  "verdict": "PASS (0 four-questions findings across 12 code cells; 2 advisory copy/comment notes surfaced and FIXED)"
+}

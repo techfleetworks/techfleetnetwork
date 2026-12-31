@@ -4,11 +4,13 @@ Project memory for Claude Code. These rules apply to every change. The detailed 
 live in `.claude/skills/*.skill.md`; read the relevant one before working in that area.
 
 ## What this is
+
 A Lovable-built (now self-managed) web app for Tech Fleet trainees and admins.
 Stack: Vite + TypeScript + React + shadcn/ui + Tailwind. Backend: Supabase (Postgres +
 PostgREST + GoTrue auth + RLS + edge functions). ~767 real users — treat as production.
 
 ## Prime directives (non-negotiable)
+
 1. Never claim a change you didn't make. If you say you edited a file, a real diff exists.
 2. Fix root causes, not symptoms. State the layer first: UI / state / data / auth / API /
    database / infra/config. If the cause is in config or the DB, do NOT patch it in React.
@@ -20,20 +22,30 @@ PostgREST + GoTrue auth + RLS + edge functions). ~767 real users — treat as pr
 6. Label guesses as hypotheses. Ask for missing context instead of inventing it.
 
 ## Fix config problems in config (this app's #1 recurring mistake)
+
 Apex/www, OAuth origins, redirects, caching, deploys, domains are INFRASTRUCTURE. Solve them
 in Nginx/DNS/CDN/CI, not by adding client-side guards. The boot sequence in `main.tsx` is a
 pile of such band-aids; the goal is to REMOVE them as the real fixes land, not add more.
 When a root cause is fixed at the proper layer, delete the band-aid it replaces in the same PR.
 
 ## Auth is under active refactor (freeze lifted 2026-11-06 — see ADR 20261106)
+
 The auth layer — `src/integrations/supabase/client.ts`, the `main.tsx` boot block,
 `src/lib/auth/**`, `src/features/auth/**`, and sign-in/up/reset/MFA UI — was frozen ("do not edit").
 The owner lifted that freeze on 2026-11-06 to refactor the buggy login / account-setup flow, so
 editing these files is now permitted. **The safety bar is NOT lowered** — it moves from a "do not
 touch" rule to CI enforcement. Every auth change must still:
-- keep the **auth regression suite** and the lockdown **contract tests** green in CI before merge
-  (`src/features/auth/testing/contract/auth-flow-lockdown.contract.test.ts`,
-  `auth-mfa-lockdown.contract.test.ts`);
+
+- keep the **auth behavioural contract** green in CI before merge. As of the test cutover
+  (ADR `20261206-auth-rebuild-test-cutover`) that contract is the **executable Gherkin BDD** under
+  `src/features/auth-rebuild/**`, run by the blocking `bdd` job. `scripts/ci/check-bdd-runner.mjs`
+  now enforces that the auth contract stays LIVE (≥1 `@auth` feature executes — it can never silently
+  revert to zero auth coverage). The old-impl contract/lockdown suites
+  (`src/features/auth/testing/contract/*`, `src/test/features/auth/*`) were **retired** in that
+  cutover; each live flow's executable regression coverage is re-established in `auth-rebuild` as its
+  rebuild lands (PRs 06-22). **Transitional truth:** until a flow is rebuilt, its behaviour is a
+  committed `@pending` BDD spec, not executable coverage — so changes to the _old_ `src/features/auth/**`
+  flows are higher-risk and must be proven by a fresh repro, not assumed safe by a green suite;
 - use exactly **ONE** Supabase client instance — never a second;
 - never weaken auth, RLS, validation, or types to make something pass (prime directive #5).
 
@@ -42,6 +54,7 @@ fix. Once the server does apex→www 301 (Nginx/CDN), DELETE `enforceCanonicalHo
 OAuth-restart machinery.
 
 ## Definition of Done (every task)
+
 - [ ] Root cause + responsible layer named.
 - [ ] Repro failed before, passes after; test added.
 - [ ] `npm run test`, typecheck, lint all green; no new warnings.
@@ -50,6 +63,7 @@ OAuth-restart machinery.
 - [ ] Summary: cause → change → proof. If a band-aid was made obsolete, it was deleted.
 
 ## Commands
+
 - Install: `npm ci`
 - Dev: `npm run dev`
 - Test: `npm run test` (Vitest) and `npx playwright test` (e2e). CI is the source of truth —
@@ -58,6 +72,7 @@ OAuth-restart machinery.
 - Deploy: push to `main` → **Cloudflare Pages** git integration deploys automatically (no GitHub Actions deploy step for the frontend). Edge functions deploy via `.github/workflows/deploy-edge-functions.yml` on changes to `supabase/functions/`.
 
 ## Skills index (read before working in-area)
+
 - `01-architecture.skill.md` — layering, one client, React Query data flow.
 - `02-secure-coding-owasp.skill.md` — OWASP for React + Supabase + edge functions.
 - `03-database-rls.skill.md` — migrations, RLS, indexing, RPC security, PGRST002.
@@ -66,8 +81,10 @@ OAuth-restart machinery.
 - `06-auth-flow-lockdown.skill.md` — auth-layer invariants (one client, never weaken auth, contract tests); the "frozen / do-not-edit" status was lifted 2026-11-06, the invariants remain and still override other skills on conflict.
 
 ## Architecture gate (blocking — every change)
+
 Every change that adds, moves, deletes, or restructures code or schema passes the architecture gate
 before it is "done." Both halves must pass:
+
 1. **Mechanical:** `npm run check:architecture` exits 0 (locally and in CI). It blocks NEW
    violations; pre-existing ones are grandfathered in `arch-gate.waivers.json` — that file is the
    architectural backlog, so shrink it, don't grow it.

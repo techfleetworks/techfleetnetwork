@@ -1,0 +1,81 @@
+{
+  "date": "2026-12-13",
+  "ref": "feat/auth-rebuild-signup-google (authored on PR 10 tip c30442136, rebased onto origin/main d49444fcd once #559 merged)",
+  "scope": "Auth rebuild PR 11 -- Google sign-up command (Features 2.3 + 2.4 Google-path): executable BDD (35 executable in google-oauth.feature -- 27 of 2.3's 30, 8 of 2.4's Google-path) + two pure deciders (decideGoogleReturn / decideGoogleFinishJoining) + google-oauth PORT + google message/event/reason vocab + oauth.attemptLifetimeMinutes setting, contract-first, additive and INERT (no production importer, no cutover flag yet). Edge orchestrator / React return page / session store / admin auth-events view deferred per ADR 20261213-auth-rebuild-signup-google to a realization slice. Reuses PR 10 shared predicates (merged to main as #559). Notion-faithful scope (2.3 owns 30, 2.4 Google-path = 8).",
+  "files": [
+    "src/features/auth-rebuild/domain/signup/google-decider.ts",
+    "src/features/auth-rebuild/domain/signup/google-messages.ts",
+    "src/features/auth-rebuild/domain/ports/google-oauth.port.ts",
+    "src/features/auth-rebuild/domain/signup/__tests__/google-decider.test.ts",
+    "src/features/auth-rebuild/domain/signup/signup-rules.ts",
+    "src/features/auth-rebuild/domain/settings/auth-settings.schema.ts",
+    "src/features/auth-rebuild/domain/settings/auth-settings.registry.ts",
+    "features/step_definitions/auth-google.steps.ts",
+    "features/step_definitions/auth-settings-as-code.steps.ts",
+    "src/features/auth-rebuild/flows/google-oauth.feature",
+    "features/INDEX.md",
+    "features/bdd-index.json",
+    "features/auth-rebuild/requirement-map.json",
+    "features/auth-rebuild/requirements-snapshot.json",
+    "scripts/ci/emit-bdd-index.mjs",
+    "docs/adr/20261213-auth-rebuild-signup-google.md"
+  ],
+  "matrix": {
+    "files": 8,
+    "questions": 4,
+    "cells": 32,
+    "findings": 2,
+    "questions_detail": {
+      "boundary": "cleared (INFO F3, no change) -- both deciders pure, value-returning, injected now; all gate logic (return-leg security-first order, identity switch, finish-leg safety order, role-strip) in domain/signup; port is interface-only, messages are vocab tables, step defs test glue. F3: finish-leg safety SEQUENCE hand-inlined like the email decider (no shared runSafetyGates) -- consistent per-decider pattern, latent drift risk, arch-encode only if a third path repeats.",
+      "ownership": "cleared (1 LOW F1, FIXED) -- decideGoogleFinishJoining REUSES email predicates (requiredConsentMet, parameterized stripPrivilegedFields) not a copy; google-messages MAPS onto the closed 19-code list (service_unavailable pre-exists) and grows nothing (CSRF/cancel carry null, tracked by event); OAUTH_ATTEMPT_LIFETIME_MS derived in the ONE registry. F1: docstring claimed unverified-email reused email_provider_unverified but code maps to M-GOOGLE-ERROR->service_unavailable (told apart by event) -- comment corrected, code already honest.",
+      "dependency": "cleared -- grep battery clean: zero request/response/session/cookie/http/window/document/fetch/supabase/createClient in domain/signup or domain/ports (doc-comment words only); decider imports only registry+rules+message/reason types; PORT does NOT import the decider (decider consumes pre-collapsed outcomes, port is the forward-declared contract); Date.now()/Math.random() ABSENT (now injected).",
+      "error-handling": "cleared -- every path returns a typed decision (no throw across a boundary, no swallow->null/false, no empty catch); return leg REFUSES CSRF/old/foreign/empty/unverified (report); finish leg FAILS CLOSED on sanctions/age and on a safety-service error (distinct M-SERVER-ERROR vs M-SAFETY-BLOCK, both no account); canonicalGoogleEvent throws loudly on undeclared synonym; schema/registry parse fails fast (.strict(), bounded [1,60])."
+    }
+  },
+  "grep_battery": [
+    "rg -i (request|response|session|cookie|window|document|localStorage|fetch|supabase|createClient) domain/signup domain/ports -> only doc-comment words; zero HTTP/DOM/DB symbols in logic",
+    "rg (Date.now|new Date|Math.random) google-decider.ts google-messages.ts google-oauth.port.ts -> NO MATCHES (now injected via Return/Finish Context.now)",
+    "rg google-decider|google-messages|google-oauth.port|decideGoogle|GoogleOAuthPort src supabase -> trio own files + __tests__ + one doc-comment in signup-rules.ts; live importers only auth-google.steps.ts + the vitest test -- NO PRODUCTION/EDGE IMPORT (inert, no cutover flag row)",
+    "closed reason list: reason-codes.schema.ts UNTOUCHED; GOOGLE_MESSAGE_REASON maps only to service_unavailable or null; list not grown",
+    "stripPrivilegedFields parity: (rawKeys, allowed=ALLOWED_SIGNUP_FIELDS); decideSignup still one-arg (PR 10 unchanged); Google leg passes ALLOWED_GOOGLE_JOIN_FIELDS; role always member on the sole create path (D-45)"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "question": "data-ownership",
+      "severity": "low",
+      "file": "src/features/auth-rebuild/domain/signup/google-messages.ts",
+      "note": "docstring claimed the unverified-email refusal reused email_provider_unverified, but code maps it to M-GOOGLE-ERROR->service_unavailable (told apart by the activity event). Misleads a reader about KPI attribution; code self-consistent and list not grown.",
+      "resolution": "FIXED -- corrected the comment; no code change."
+    },
+    {
+      "id": "F2",
+      "question": "docs",
+      "severity": "low",
+      "file": "docs/adr/20261213-auth-rebuild-signup-google.md",
+      "note": "ADR Related section + stacking note called the email command PR 11 (it is PR 10).",
+      "resolution": "FIXED -- corrected to PR 10 and updated the stacking narrative to reflect #559 merged and this PR rebased onto main."
+    }
+  ],
+  "nits_cleared": [
+    {
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "ports/google-oauth.port.ts",
+      "note": "port consumed by nothing yet",
+      "verdict": "cleared -- contract-first by design, matches the sanctions/marketing port precedent; adapter is the deferred realization slice"
+    },
+    {
+      "question": "data-ownership",
+      "severity": "low",
+      "file": "auth-settings.registry.ts",
+      "note": "oauth.attemptLifetimeMinutes=10",
+      "verdict": "cleared -- flagged PROPOSED config value (bounded window decided by D-46, minutes is a tunable), config-as-code in the one registry, surfaced to the owner"
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture (arch-gate) -> PASS, 0 violations, exit 0",
+  "other_gates": "typecheck (tsc --noEmit -p tsconfig.app.json) exit 0; eslint changed .ts --max-warnings=0 exit 0; vitest google-decider 26/26, full auth-rebuild 184; cucumber full run 191 scenarios/986 steps pass (incl 35 executable Google); check-bdd-runner exit 0 (auth surface live, 147 executable); check-auth-requirement-traceability exit 0 (162 owner-decided across 7 tickets, snapshot matches, no rebuilt flow leaves a deferred scenario); reason-codes + settings single-source exit 0; check-adr-number-collision exit 0",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch; PASS with 3 advisory findings (2 LOW docs F1/F2 FIXED, 1 INFO F3 no change)",
+  "pending": "Realization slice deferred (edge orchestrator, React return page hardening, session store, admin auth-events view) tracked as @pending in auth-google-realization program + D-76 (0173). oauth.attemptLifetimeMinutes value pending owner confirmation. Ticket-2.3 prose stale (says waits on D-46; D-46 decided 2026-11-08) -- flagged to owner.",
+  "verdict": "PASS (3 advisory findings; 2 LOW docs FIXED before commit, 1 INFO no change; 32 code cells observed clean)"
+}

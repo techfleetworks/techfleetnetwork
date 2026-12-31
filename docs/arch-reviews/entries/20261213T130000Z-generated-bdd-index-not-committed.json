@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-13",
+  "ref": "infra/decontend-bdd-index (vs origin/main)",
+  "scope": "De-contend the generated BDD datastore: stop committing features/bdd-index.json (gitignore + git rm --cached), derive+validate it in-memory in check-bdd-runner.mjs, add a forbid-recommit guard, ADR 20261213-generated-bdd-index-not-committed. Sibling of the #565 arch-review-ledger fix. CI/dev-infra + one decisions.md doc paragraph; no product code, schema, or auth logic.",
+  "files": [
+    "scripts/ci/check-generated-bdd-index-uncommitted.mjs (new guard)",
+    "src/test/smoke/check-generated-bdd-index-uncommitted.smoke.test.ts (new)",
+    "scripts/ci/check-bdd-runner.mjs (removed 3 committed-file checks; derivation+validation retained)",
+    "src/test/smoke/check-bdd-runner.smoke.test.ts (removed drift/prettierignore scenarios)",
+    ".github/workflows/ci.yml (wire new guard in bdd job)",
+    ".gitignore / .prettierignore / .gitattributes / package.json (ignore + emit script)",
+    "docs/adr/20261213-generated-bdd-index-not-committed.md",
+    "decisions.md (§6 BDD paragraph corrected: derived-not-committed, auth-surface-live)",
+    "features/bdd-index.json (deleted from tracking)"
+  ],
+  "matrix": {
+    "cells": "5 code files x 4 questions (ADR/ignore/package.json = n/a config/docs)",
+    "boundary": "cleared — pure CI tooling; no business logic. New guard mirrors check-no-bom.mjs (git ls-files reader), self-declares ci-lane: bespoke + ci-guard-integrity: bespoke-dir-reader (satisfies check-ci-guard-integrity). check-bdd-runner still imports buildIndex/AUDIENCE_VOCAB/isAuthFeature from the single source emit-bdd-index.mjs.",
+    "ownership": "cleared (strengthened) — the .feature files stay the single source of truth; buildIndex() is the sole writer; the guard only reads git ls-files. Removing the committed copy deletes a derived duplicate (one fewer writer). Validation now runs on the fresh derivation, not a committable intermediary that could go stale. F2: the 'features/bdd-index.json' literal is named in the guard FORBIDDEN list, .gitignore and the ADR — inherent to the de-commit pattern, no clean single-source; acceptable (matches check-no-bom precedent).",
+    "dependency": "cleared — guard depends only on node:child_process/path/url + the git CLI (ls-files reads the staging index, so shallow CI clones are fine). No request/response/session/react/DOM. Tests import only vitest + the shared guard-fixture.",
+    "error-handling": "cleared, fail-closed both paths — new guard: git failure -> die() exit 2; empty tracked set (wrong root) -> die() exit 2; tracked match -> exit 1 with remediation; clean -> exit 0. check-bdd-runner: buildIndex() wrapped try/catch -> die(); zero features -> die(). No swallowed errors (ci-guard-integrity clean)."
+  },
+  "grep_battery": [
+    "rg -n 'bdd-index' (excl docs/arch-reviews) -> cucumber.mjs:13 + shared-text.steps.ts:10 are COMMENTS; decisions.md/INDEX.md/audit = prose; package.json:23 = the new emit script. NO runtime consumer reads the JSON (cucumber globs .feature files). ADR 'no runtime consumer' claim confirmed.",
+    "check-bdd-runner.mjs read end-to-end: derived = buildIndex() still called; still validates audiences (rule 1), auth-surface-live (rule 2, 'NONE execute' branch + must-exist branch intact), non-vacuous (rule 3), INDEX.md reconciliation (rule 4). Auth enforcement NOT weakened (CLAUDE.md prime directive #5).",
+    "node scripts/ci/check-bdd-runner.mjs -> exit 0 (33 features, 176 exec, auth live 168/18). node check-generated-bdd-index-uncommitted.mjs -> exit 0 (untracked confirmed). check-guards-wired/check-guard-has-test/check-ci-guard-integrity -> exit 0 (new bespoke guard live, 71/71 tested).",
+    "red-on-revert: neutralize each guard to exit 0 -> its smoke test FAILS (new guard: 2 fail; bdd-runner: 3 fail); restored. (CI: verify-guard-test-discrimination.mjs.)"
+  ],
+  "findings": [
+    {
+      "id": "JA-F1",
+      "question": "boundary",
+      "severity": "med",
+      "file": "decisions.md",
+      "note": "Fresh-context judge-arch (general-purpose subagent): decisions.md §6 still documented the removed committed-datastore + 'index drift' mechanism and pre-cutover auth language ('@auth feature that would execute', 'Auth features are excluded') — doc-drift in the canonical standing-rules file the gate reads.",
+      "verdict": "RESOLVED — rewrote the §6 BDD paragraph: datastore is derived-in-CI not committed (ADR 20261213), dropped 'index drift', corrected to auth-surface-live (≥1 @auth executes, ADR 20261206), added the forbid-recommit guard + INDEX.md reconciliation, and pointers to ADR 20261206/20261213."
+    },
+    {
+      "id": "JA-F2",
+      "question": "ownership",
+      "severity": "low",
+      "file": "scripts/ci/check-generated-bdd-index-uncommitted.mjs",
+      "note": "'features/bdd-index.json' literal duplicated across the guard FORBIDDEN list, .gitignore and the ADR.",
+      "verdict": "CLEARED (accepted) — inherent to the de-commit pattern (gitignore must name it to ignore; guard must name it to forbid); no clean single-source and the guard cannot derive intent from .gitignore's unrelated entries. Matches the check-no-bom precedent. Mild rename-risk noted only."
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture -> PASS, 0 violations, exit 0.",
+  "other_gates": "typecheck exit 0; eslint on changed files exit 0; check-bdd-runner/check-generated-bdd-index-uncommitted/check-guards-wired/check-guard-has-test/check-ci-guard-integrity all exit 0; red-on-revert proven for both guards; smoke suite 9/9 (6 bdd-runner + 3 new guard).",
+  "review_mode": "fresh-context judge-arch subagent (general-purpose) over the full diff; full matrix returned; F1 resolved, F2 accepted. Recorded as a per-file entry (NOT appended to the shared log.jsonl) to avoid re-creating the cascade this work removes — forward-compatible with the #565 per-file migration.",
+  "verdict": "PASS (judge-arch F1 resolved in decisions.md; F2 accepted; auth-surface-live intact, no lost protection, guard non-vacuous/fail-closed/wired)"
+}

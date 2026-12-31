@@ -117,8 +117,52 @@ export async function expectNoHorizontalOverflow(page: Page) {
   ).toBeLessThanOrEqual(overflow.viewportWidth + 2);
 }
 
+/** The computed-style + layout facts needed to classify a focusable control. */
+export interface FocusableVisibilityFacts {
+  display: string;
+  visibility: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Decide whether a focusable control is an accessibility defect: it stays in the
+ * tab order / accessibility tree but cannot be seen or reached.
+ *
+ * `display:none` is NOT a defect. The element is removed from BOTH the tab order
+ * and the accessibility tree, so it is correctly inert — the component library
+ * renders responsive-hidden duplicates this way (e.g. shadcn's `SidebarTrigger`
+ * with `lg:hidden`, which resolves to `display:none` at >=1024px). Flagging it
+ * produced a false "hidden focusable control" failure on the Index route. A zero
+ * rect is the SYMPTOM of `display:none`, so `display:none` must be checked first
+ * and short-circuit before the zero-size check.
+ *
+ * Still flagged, because they stay reachable in the tab order while unusable:
+ *  - `visibility:hidden` focusable controls, and
+ *  - controls that are displayed (display !== "none") yet have a 0x0 rect
+ *    (clipped to nothing).
+ *
+ * `disabled`, `aria-hidden="true"`, and `type="hidden"` inputs are filtered out
+ * upstream (they are not candidates), so they never reach this predicate.
+ *
+ * Known limitation (pre-existing, not introduced here): `display` is not
+ * inherited, so a control whose OWN display is not "none" but which sits inside
+ * a `display:none` ANCESTOR computes a non-none display with a 0x0 rect and is
+ * still reported via the zero-size branch. That matches the prior behaviour (the
+ * old assertion flagged the same element via its zero rect), and no scanned
+ * route exercises it. The in-scope, reproduced bug is an element's OWN
+ * `display:none` (shadcn `SidebarTrigger lg:hidden`), which this fixes. A fuller
+ * "is it in the render tree" test (e.g. `Element.checkVisibility`) is a larger,
+ * cross-engine change deliberately out of scope for this minimal fix.
+ */
+export function isHiddenFocusableViolation(facts: FocusableVisibilityFacts): boolean {
+  if (facts.display === "none") return false;
+  if (facts.visibility === "hidden") return true;
+  return facts.width === 0 || facts.height === 0;
+}
+
 export async function expectFocusableControlsAreVisible(page: Page) {
-  const hiddenFocusable = await page.evaluate(() => {
+  const candidates = await page.evaluate(() => {
     const selector = [
       "a[href]",
       "button",
@@ -134,26 +178,32 @@ export async function expectFocusableControlsAreVisible(page: Page) {
     ].join(",");
 
     return Array.from(document.querySelectorAll<HTMLElement>(selector))
-      .filter((element) => {
-        if (element.hasAttribute("disabled") || element.getAttribute("aria-hidden") === "true")
-          return false;
+      .filter(
+        (element) =>
+          !(element.hasAttribute("disabled") || element.getAttribute("aria-hidden") === "true")
+      )
+      .map((element) => {
         const rect = element.getBoundingClientRect();
         const style = window.getComputedStyle(element);
-        return (
-          style.visibility === "hidden" ||
-          style.display === "none" ||
-          rect.width === 0 ||
-          rect.height === 0
-        );
-      })
-      .slice(0, 8)
-      .map((element) => ({
-        tag: element.tagName.toLowerCase(),
-        id: element.id,
-        text: element.innerText?.replace(/\s+/g, " ").slice(0, 80) ?? "",
-        ariaLabel: element.getAttribute("aria-label"),
-      }));
+        return {
+          // Raw facts for classification (owned by isHiddenFocusableViolation).
+          display: style.display,
+          visibility: style.visibility,
+          width: rect.width,
+          height: rect.height,
+          // Reporting detail.
+          tag: element.tagName.toLowerCase(),
+          id: element.id,
+          text: element.innerText?.replace(/\s+/g, " ").slice(0, 80) ?? "",
+          ariaLabel: element.getAttribute("aria-label"),
+        };
+      });
   });
+
+  const hiddenFocusable = candidates
+    .filter((candidate) => isHiddenFocusableViolation(candidate))
+    .slice(0, 8)
+    .map(({ tag, id, text, ariaLabel }) => ({ tag, id, text, ariaLabel }));
 
   expect(
     hiddenFocusable,

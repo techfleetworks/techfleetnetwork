@@ -45,10 +45,18 @@ const DEFAULT_CRITICAL = [
   "Deploy migrations",
   "Config preflight",
   "Verify deploy",
+  // Security gate (dependency-advisories + secret-scan). A FULL-mode failure on main (push or the
+  // weekly schedule) means a known-vulnerable dependency is in the shipped/lockfile tree or a secret
+  // was committed — a main failure that must reach a human, never a silent red. ADR-0068 shifted
+  // baseline drift to "a red push/weekly build someone must watch"; wiring Security into this alert is
+  // how that watch is made automatic (see ADR 20261206-dependency-advisory-freeze-structural).
+  "Security",
 ];
-const CRITICAL = (process.env.ALERT_CRITICAL
-  ? process.env.ALERT_CRITICAL.split(",").map((s) => s.trim()).filter(Boolean)
-  : DEFAULT_CRITICAL);
+const CRITICAL = process.env.ALERT_CRITICAL
+  ? process.env.ALERT_CRITICAL.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : DEFAULT_CRITICAL;
 
 const die = (msg) => {
   console.error(`✖ check-alert-coverage: ${msg}`);
@@ -61,7 +69,8 @@ try {
 } catch (e) {
   die(`cannot read workflows dir ${WORKFLOWS_DIR}: ${e.message}. Failing closed.`);
 }
-if (files.length === 0) die(`no workflow files under ${WORKFLOWS_DIR} — wrong dir? Failing closed.`);
+if (files.length === 0)
+  die(`no workflow files under ${WORKFLOWS_DIR} — wrong dir? Failing closed.`);
 
 let alertSrc;
 try {
@@ -74,7 +83,11 @@ try {
 const nameToFile = new Map();
 for (const f of files) {
   let src;
-  try { src = readFileSync(resolve(WORKFLOWS_DIR, f), "utf8"); } catch { continue; }
+  try {
+    src = readFileSync(resolve(WORKFLOWS_DIR, f), "utf8");
+  } catch {
+    continue;
+  }
   const m = src.match(/^name:[ \t]*(.+?)[ \t]*$/m);
   if (m) nameToFile.set(stripQuotes(m[1]), f);
 }
@@ -106,19 +119,24 @@ if (!watched || watched.length === 0) {
 } else {
   // 1. COVERAGE — every critical workflow is watched.
   for (const c of CRITICAL) {
-    if (!watched.includes(c)) violations.push(`critical workflow is NOT watched by the alert: "${c}".`);
+    if (!watched.includes(c))
+      violations.push(`critical workflow is NOT watched by the alert: "${c}".`);
   }
   // 2. NO DANGLING — every watched name resolves to a real workflow (unless tests override the dir).
   for (const w of watched) {
     if (!nameToFile.has(w)) {
-      violations.push(`watched workflow "${w}" matches no workflow \`name:\` in ${WORKFLOWS_DIR} — a typo'd entry never fires (dark alert).`);
+      violations.push(
+        `watched workflow "${w}" matches no workflow \`name:\` in ${WORKFLOWS_DIR} — a typo'd entry never fires (dark alert).`
+      );
     }
   }
 }
 
 // 3. FALLBACK — the alert can reach a human with no secret.
 if (!/^\s*issues:\s*write\b/m.test(alertSrc)) {
-  violations.push(`the alert workflow is missing \`issues: write\` permission — the GitHub-issue fallback cannot open an issue.`);
+  violations.push(
+    `the alert workflow is missing \`issues: write\` permission — the GitHub-issue fallback cannot open an issue.`
+  );
 }
 // Match `gh issue create` only in LIVE script, not in a comment — a string left behind in a comment
 // while the real call is deleted must NOT keep this guard green (verifiable-quality-gates).
@@ -127,14 +145,18 @@ const hasLiveFallback = alertSrc.split(/\r?\n/).some((line) => {
   return /gh\s+issue\s+create\b/.test(code);
 });
 if (!hasLiveFallback) {
-  violations.push(`the alert workflow has no live \`gh issue create\` fallback (a commented-out one does not count) — a missing/broken Discord webhook would make it go dark.`);
+  violations.push(
+    `the alert workflow has no live \`gh issue create\` fallback (a commented-out one does not count) — a missing/broken Discord webhook would make it go dark.`
+  );
 }
 
 // 4. CONCLUSIONS — the alert must fire on a hung run, not just an outright failure. A watched workflow
 // that times out reports conclusion 'timed_out' (a hang in Deploy/Verify is exactly "prod stale/broken");
 // if the job gate narrows back to failure-only, a timeout goes dark. Require 'timed_out' in the alert.
 if (!/\btimed_out\b/.test(alertSrc)) {
-  violations.push(`the alert does not fire on \`timed_out\` — a watched run that hangs/times out would go dark. Include timed_out (and startup_failure) in the job's \`if:\` conclusion set.`);
+  violations.push(
+    `the alert does not fire on \`timed_out\` — a watched run that hangs/times out would go dark. Include timed_out (and startup_failure) in the job's \`if:\` conclusion set.`
+  );
 }
 
 if (violations.length) {

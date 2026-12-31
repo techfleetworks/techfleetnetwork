@@ -24,6 +24,7 @@ import {
 import { ThemedAgGrid } from "@/components/AgGrid";
 import { ProjectOpeningHeading } from "@/components/projects/ProjectOpeningHeading";
 import { getOpeningCategory } from "@/lib/projects/opening-category";
+import { publicGatewayFetch } from "@/lib/edge/publicGatewayFetch";
 import {
   getProjectApplicationSubmissionState,
   type ProjectApplicationSubmissionState,
@@ -94,11 +95,11 @@ export default function ProjectOpeningsPage() {
   const { data: publicData, isLoading: projLoading } = useQuery({
     queryKey: ["public-project-openings"],
     queryFn: async () => {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-      const response = await fetch(`${supabaseUrl}/functions/v1/public-project-openings`, {
-        headers: { apikey: anonKey, "Content-Type": "application/json" },
-      });
+      // Via publicGatewayFetch so the member's bearer token is forwarded: the gateway
+      // only returns the per-project application counts to an "authenticated" caller,
+      // and a raw apikey-only fetch silently degrades to the anon set (zero counts) —
+      // the #505 regression this page is the primary victim of.
+      const response = await publicGatewayFetch("public-project-openings");
       if (!response.ok) throw new Error("Failed to load project openings.");
       return response.json() as Promise<PublicOpeningsResponse>;
     },

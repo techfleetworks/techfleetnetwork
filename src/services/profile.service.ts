@@ -14,6 +14,8 @@ export interface Profile {
   last_name: string;
   email: string;
   country: string;
+  /** Optional state/province/region within `country`. ADR 20261115-welcome-flow-prototype-fidelity. */
+  state: string | null;
   timezone: string;
   discord_username: string;
   discord_user_id: string;
@@ -58,7 +60,7 @@ export const ProfileService = {
         retryPostgrest(() =>
           supabase
             .from("profiles")
-            .select("first_name, last_name, email, country, timezone, discord_username, discord_user_id, display_name, avatar_url, profile_completed, interests, portfolio_url, linkedin_url, scheduling_url, experience_areas, professional_goals, notify_training_opportunities, notify_announcements, education_background, has_discord_account, discord_invite_url, membership_tier, is_founding_member, membership_billing_period, membership_sku, membership_gumroad_sale_id, membership_updated_at, preferred_language, welcome_flow_completed_at")
+            .select("first_name, last_name, email, country, state, timezone, discord_username, discord_user_id, display_name, avatar_url, profile_completed, interests, portfolio_url, linkedin_url, scheduling_url, experience_areas, professional_goals, notify_training_opportunities, notify_announcements, education_background, has_discord_account, discord_invite_url, membership_tier, is_founding_member, membership_billing_period, membership_sku, membership_gumroad_sale_id, membership_updated_at, preferred_language, welcome_flow_completed_at")
             .eq("user_id", userId)
             .maybeSingle(),
         ),
@@ -171,6 +173,7 @@ export const ProfileService = {
       "last_name",
       "display_name",
       "country",
+      "state",
       "timezone",
       "bio",
       "professional_background",
@@ -302,6 +305,34 @@ export const ProfileService = {
           });
         }
         return Number(data) || 0;
+      },
+    );
+  },
+
+  /**
+   * Break-glass: clear welcome_flow_completed_at for ONE user so they re-enter the mandatory
+   * flow (requirements §7.7). Admin-only + audited server-side by the admin_reset_welcome_flow
+   * RPC (has_role gate + an ops_events audit row). This is the only writer of the column besides the set-once
+   * completion RPC, and it lives here with markWelcomeFlowComplete so the column keeps a single
+   * owning seam. Never a normal/user path — reached only from an admin surface.
+   */
+  async resetWelcomeFlow(userId: string): Promise<void> {
+    return log.track(
+      "resetWelcomeFlow",
+      `Break-glass reset of the Welcome Flow for user ${userId}`,
+      { userId },
+      async () => {
+        const { error } = await (supabase as any).rpc("admin_reset_welcome_flow", {
+          _user_id: userId,
+        });
+        if (error) {
+          handleServiceError(error as Error, {
+            logger: log,
+            action: "resetWelcomeFlow",
+            message: `Failed to reset Welcome Flow for ${userId}: ${(error as Error)?.message ?? "unknown"}`,
+            throwMessage: "Failed to reset the Welcome Flow for this user.",
+          });
+        }
       },
     );
   },

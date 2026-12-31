@@ -37,6 +37,11 @@ vi.mock("@/hooks/use-admin", () => ({
 // Mock supabase
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    // cached-session.ts subscribes at module load — mock must expose auth (ADR 20261218).
+    auth: {
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      getSession: async () => ({ data: { session: null }, error: null }),
+    },
     from: () => ({
       select: () => ({
         ilike: () => ({ limit: () => ({ data: [], error: null }) }),

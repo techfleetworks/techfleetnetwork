@@ -10,8 +10,10 @@ import { type AuthErrorCode, assertNever } from "../domain/auth-codes";
  *
  * VICHEA INVARIANT: `client_session_write_failed` MUST set every counter
  * flag to false. A client-side bug can never cause a device lockout or
- * server rate-limit hit. This invariant is locked by
- * `auth-failure-policy.contract.test.ts`.
+ * server rate-limit hit. Its `auth-failure-policy.contract.test.ts` was retired
+ * in the test cutover (ADR 20261206-auth-rebuild-test-cutover); the invariant is
+ * re-established as `@auth` BDD under `src/features/auth-rebuild/**` as this flow
+ * is rebuilt, and still enforced in code by the `no-direct-failure-counters` ESLint rule above.
  */
 export interface FailureActions {
   /** Increment per-device login lockout (localStorage). */
@@ -88,28 +90,60 @@ export function decideFailureActions(code: AuthErrorCode): FailureActions {
       };
 
     case "google_only_account":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signin.google_only", toastKey: "auth.error.google_only_account" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signin.google_only",
+        toastKey: "auth.error.google_only_account",
+      };
 
     case "email_not_confirmed":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signin.email_unconfirmed", toastKey: "auth.error.email_not_confirmed" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signin.email_unconfirmed",
+        toastKey: "auth.error.email_not_confirmed",
+      };
 
     case "email_provider_unverified":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signup.email_provider_unverified", toastKey: "auth.error.email_provider_unverified" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signup.email_provider_unverified",
+        toastKey: "auth.error.email_provider_unverified",
+      };
 
     case "weak_password":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.password.weak", toastKey: "auth.error.weak_password" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.password.weak",
+        toastKey: "auth.error.weak_password",
+      };
 
     case "same_password":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.password.same", toastKey: "auth.error.same_password" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.password.same",
+        toastKey: "auth.error.same_password",
+      };
 
     case "recovery_session_expired":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.reset.session_expired", toastKey: "auth.error.recovery_session_expired" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.reset.session_expired",
+        toastKey: "auth.error.recovery_session_expired",
+      };
 
     case "recovery_link_consumed":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.reset.link_consumed", toastKey: "auth.error.recovery_link_consumed" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.reset.link_consumed",
+        toastKey: "auth.error.recovery_link_consumed",
+      };
 
     case "mfa_required":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.mfa.required", toastKey: "auth.mfa.required" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.mfa.required",
+        toastKey: "auth.mfa.required",
+      };
 
     case "mfa_invalid_code":
       // MFA-specific counter only, never the credential counter.
@@ -125,20 +159,40 @@ export function decideFailureActions(code: AuthErrorCode): FailureActions {
 
     // === The Vichea branch + transport branches: explicitly non-punitive. ===
     case "client_session_write_failed":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signin.client_session_write_failed", toastKey: "auth.error.try_again" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signin.client_session_write_failed",
+        toastKey: "auth.error.try_again",
+      };
 
     case "network_error":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signin.network_error", toastKey: "auth.error.network" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signin.network_error",
+        toastKey: "auth.error.network",
+      };
 
     case "service_unavailable":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signin.service_unavailable", toastKey: "auth.error.service_unavailable" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signin.service_unavailable",
+        toastKey: "auth.error.service_unavailable",
+      };
 
     case "account_exists":
       // Pre-existing account is a navigation hint, not a credential failure.
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signup.account_exists", toastKey: "auth.error.account_exists" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signup.account_exists",
+        toastKey: "auth.error.account_exists",
+      };
 
     case "unexpected":
-      return { ...NO_OP_FAILURE_ACTIONS, beaconKind: "auth.signin.unexpected", toastKey: "auth.error.unexpected" };
+      return {
+        ...NO_OP_FAILURE_ACTIONS,
+        beaconKind: "auth.signin.unexpected",
+        toastKey: "auth.error.unexpected",
+      };
 
     default:
       return assertNever(code, "decideFailureActions");

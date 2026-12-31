@@ -5,18 +5,9 @@
       "ghsa": "GHSA-v3m3-f69x-jf25",
       "package": "quill",
       "severity": "low",
-      "reason": "Quill 2.0.3 XSS via the HTML-export feature has NO upstream patch (react-quill-new -> quill@2.0.3). Mitigated in-app, defense-in-depth: ALL rich-text is passed through the DOMPurify strict allow-list (src/lib/security.ts#sanitizeHtml) on render AND re-sanitized by the sanitize_user_html DB trigger on write, so Quill's exported HTML is never rendered untrusted. Remove this waiver when react-quill-new ships a patched quill.",
+      "reason": "Quill 2.0.3 XSS via the HTML-export feature has NO upstream patch (react-quill-new@3.8.3 — the latest — still depends on quill ~2.0.3; GHSA-v3m3-f69x-jf25 first_patched_version is NONE as of 2026-12-06). Mitigated in-app, defense-in-depth: ALL rich-text is passed through the DOMPurify strict allow-list (src/lib/security.ts#sanitizeHtml) on render AND re-sanitized by the sanitize_user_html DB trigger on write, so Quill's exported HTML is never rendered untrusted. Remove this waiver when react-quill-new ships a patched quill.",
       "added": "2026-09-12",
-      "expires": "2026-12-31",
-      "owner": "mdenner@techfleet.org"
-    },
-    {
-      "ghsa": "GHSA-vfj7-8cjw-p6xm",
-      "package": "braces",
-      "severity": "high",
-      "reason": "braces@3.0.3 is a transitive BUILD-TIME dependency (tailwindcss-animate -> Tailwind/PostCSS content globbing via micromatch); it runs only during `npm run build`, never in the shipped static bundle nor the Supabase Deno edge runtime. braces has NO upstream patch yet — 3.0.3 is the latest 3.x and is itself the vulnerable version; the only fix npm offers is a major micromatch/tailwind upgrade. The deeply-nested-pattern stack-exhaustion DoS is unreachable in production (it never parses user-controlled glob patterns). Remove when the Tailwind chain ships a patched braces.",
-      "added": "2026-10-09",
-      "expires": "2026-12-31",
+      "expires": "2027-06-30",
       "owner": "mdenner@techfleet.org"
     }
   ]

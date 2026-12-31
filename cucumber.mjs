@@ -11,7 +11,11 @@
 // pass. The `default` profile runs only what is implemented today:
 //   - `not @pending` excludes scenarios/features not yet wired to step defs
 //     (tracked, visibly, in features/bdd-index.json — never silently dropped).
-//   - `not @auth`    excludes auth features; the auth refactor owns those.
+//
+// Auth features are NO LONGER excluded (ADR 20261206-auth-rebuild-test-cutover):
+// the auth rebuild now OWNS and WIRES its features, so an @auth feature with step
+// defs executes in this gate like any other. @auth is a category tag only; its
+// run/skip is decided by @pending (wired → runs, unwired → @pending), not by @auth.
 //
 // A separate `all` profile drops the tag filter so the undefined-step surface of
 // the WHOLE set is observable on demand (it is expected to fail until the
@@ -24,7 +28,7 @@ const shared = {
 
 export default {
   ...shared,
-  tags: "not @pending and not @auth",
+  tags: "not @pending",
 };
 
 export const all = {

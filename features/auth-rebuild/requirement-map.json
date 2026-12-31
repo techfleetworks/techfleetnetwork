@@ -1,0 +1,1900 @@
+{
+  "$comment": [
+    "AUTHORITATIVE requirement -> scenario traceability for the auth rebuild (ADR 20261207-auth-requirement-traceability).",
+    "This in-repo manifest is the ENFORCED source of truth for 'which owner-decided auth scenario is executable now",
+    "vs deferred, and what un-defers it'. It replaces drifting Notion/ticket prose for the purpose of the CI gate.",
+    "Each enumerated scenario (AUTH-BDD-####) comes from the owner's backlog tickets (1.9, 1.14) on the Auth Refactor",
+    "Use Cases/BDD page. check-auth-requirement-traceability.mjs enforces: (A) a flow cannot be rebuilt while a",
+    "scenario deferred to it stays deferred; (B) every scenario is listed with a VALID authority, and an 'executable'",
+    "entry resolves to a real non-@pending scenario; (C) a ticket may read 'done' only when every scenario it owns is",
+    "executable or owner-deferred by a decision (never flow/program-deferred); plus per-ticket completeness counts so a",
+    "required scenario can never silently vanish from the ledger.",
+    "WHEN A FLOW IS REBUILT (its flow feature gains executable scenarios): the flow PR MUST, in the same change, author",
+    "each scenario deferred to that flow as an executable BDD scenario whose title declares its AUTH-BDD-#### id (the",
+    "repo's existing convention) and flip its entry here from 'deferred' to 'executable'. The gate fails the flow PR otherwise."
+  ],
+  "decisionsUsed": {
+    "D-15": "Alerting/paging is out of the MVP (recording is in scope; the alert sub-part is deferred).",
+    "D-66": "No alerting in the MVP; verbose logging + manual admin review now, alerting is a later refactor.",
+    "D-70": "KPI registry deferred to the observability refactor; Feature 1.9 is the reason-code list only.",
+    "D-25": "Seven wrong confirmation-code tries lock the CODE (M-TOO-MANY), server-side. The stranger-lockout sub-question was RULED by the owner 2026-12-12: 'lock the code, not the member' — the code is dead but the member can always resend a fresh code immediately (try count reset), bounded only by the resend wait + caps (D-51); no account/flow lockout. AUTH-BDD-0083 is now executable; AUTH-BDD-0571/0581 show M-TOO-MANY on the same over-limit state.",
+    "D-76": "Notice-version-change handling on a repeat Google sign up is out of scope now (owner): the initial consent captured at sign up (D-18) still applies; a notice change is hard-coded if the policy changes. AUTH-BDD-0173 is committed @pending under this decision, not built in PR 11.",
+    "D-21": "Finish-joining for stuck members. Part A (one finish-joining email, once), Part B (never delete a human account before that email), and Part C (hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email) are ALL DECIDED (A/B 2026-11-07, C 2026-12-13). PR 12 ships the decided member routing (Tasks 1–4); the destructive cleanup/deletion job + reminders (the D-21-C realization) ship in follow-up PR 12b.",
+    "D-20": "Admin support actions via per-action server-side RBAC incl. resend confirmation; step-up 2FA. DECIDED 2026-11-07. PR 12 ships the resend-confirmation routing decision (admin two-step gated, code never shown to the admin, audited)."
+  },
+  "flows": {
+    "sign-up": "src/features/auth-rebuild/flows/sign-up.feature",
+    "google-oauth": "src/features/auth-rebuild/flows/google-oauth.feature",
+    "sign-in": "src/features/auth-rebuild/flows/sign-in.feature",
+    "password-reset": "src/features/auth-rebuild/flows/password-reset-complete.feature",
+    "session-lifecycle": "src/features/auth-rebuild/flows/session-lifecycle.feature",
+    "sign-out": "src/features/auth-rebuild/flows/sign-out.feature",
+    "mfa-two-step": "src/features/auth-rebuild/flows/mfa-two-step.feature"
+  },
+  "programs": {
+    "auth-security-events": "1.14 Task 6 / TR-9 / TAC-9 — tamper-evident audit_log security slice. KNOWN OPEN DEFECT: record_event's audit_log branch delegates to append_audit_log_entry and silently NOPs on undefined_function, so these are not yet discharged by the foundation.",
+    "auth-admin-history": "Feature 1.5 Monitoring Activity — the admin daily-health view and stuck-member lookup read this store; the admin-facing searchability scenarios land with 1.5.",
+    "auth-signup-realization": "Feature 2.1/2.4 realization slice — the inert sign-up edge function, the React screens, the email templates, the D-56 set-password-at-confirm confirm-side enforcement, and the account+consent migration. The contract-first PR 10 defers the UI/edge/migration-bound scenarios here (matching the confirm-flow precedent PR 08).",
+    "auth-finish-joining": "Feature 2.5 'Finish joining for stuck members' — the DESTRUCTIVE cleanup/deletion job (D-21-C: hard-delete a never-confirmed, never-signed-in account 30 days after the finish-joining email) and the capped reminder series (Task 7), split from the PR 12 member-routing slice into a tight follow-up PR 12b for isolated compliance/security review.",
+    "auth-private-pages": "Feature 1.8 'Private auth pages' — the authorization middleware that refuses member pages until the required consent is accepted (post-sign-up access control, not the sign-up command).",
+    "auth-google-realization": "Feature 2.3 realization slice — the Google OAuth edge-function orchestrator (server-side PKCE authorization-code exchange per D-46, state-to-browser binding, single-use enforcement), the React return page (code-strip + no-referrer, 1000), the joining-draft persistence after a tab close (0112), faithful Google-name storage (0113), and the admin auth-events view that displays the emitted Google events (Feature 1.14: 0106/0119/0141/0170/0206/0268). The pure google-decider (PR 11) is driven by it; these scenarios become executable when the realization slice lands (rule A flips them then)."
+  },
+  "$comment-foundationScenarios": [
+    "The CLOSED, CODEOWNERS-guarded allowlist of executable @auth scenarios that are genuine",
+    "foundation/infra checks, NOT owner AUTH-BDD-#### requirements (registry single-source gates, the",
+    "event contract, reason-code invariants). Rule D (no-orphan): every executable @auth scenario must",
+    "either carry an AUTH-BDD-#### id present in this manifest, OR be tagged @foundation:<slug> AND",
+    "listed here (matched by feature + title). A @foundation-tagged scenario missing here fails (no",
+    "self-exemption); a listed scenario that is absent, pending, id-bearing, or untagged fails (no stale",
+    "entries). SHRINK-ONLY: this list only shrinks as foundation scenarios are retired or absorbed into",
+    "owner scenarios; growing it needs owner review (ADR 20261208-auth-requirements-fidelity-gate)."
+  ],
+  "foundationScenarios": [
+    {
+      "feature": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "title": "The registry exposes the decided session values",
+      "reason": "Feature 1.1 settings-registry contract check (D-71/D-72), not an owner AUTH-BDD scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "title": "A setting that breaks the contract fails at load, never at runtime",
+      "reason": "Feature 1.1 fail-at-load invariant for the settings registry; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/auth-settings-registry.feature",
+      "title": "No file outside the registry may hardcode an auth duration",
+      "reason": "Feature 1.1 single-source CI gate for auth durations; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "Every reason code has one message and one cause tag",
+      "reason": "Feature 1.9 reason-code list contract; foundation, not an owner AUTH-BDD scenario (the one owned scenario is AUTH-BDD-0928, @pending)."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "An incomplete or off-list reason code fails at load, never at runtime",
+      "reason": "Feature 1.9 fail-at-load invariant for the reason-code list; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "An unknown or off-list failure is recorded as our system, never hidden",
+      "reason": "Feature 1.9 safe-default-to-system mapping; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/reason-codes/reason-codes.feature",
+      "title": "No file outside the owner may declare a second reason-code list",
+      "reason": "Feature 1.9 reason-code single-source CI gate; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "A secret-looking field cannot be smuggled into an event",
+      "reason": "Feature 1.14 event-contract closed-to-unknown-fields check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "An event carries only closed-list reason codes and cause tags",
+      "reason": "Feature 1.14 event-contract closed-list check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "The wire body carries only the fields that were set, and no raw bag",
+      "reason": "Feature 1.14 event wire-body minimality check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature",
+      "title": "The correlation id is server-owned, never client-supplied",
+      "reason": "Feature 1.14 server-owned correlation-id check; foundation, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A flow runs the happy path to signed in",
+      "reason": "PR 04 flow-state-machine contract (ADR 20261208-auth-flow-state-machine); the structural spine every later flow plugs into, not an owner AUTH-BDD scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A failing step ends in the failed sink carrying one reason code",
+      "reason": "PR 04 flow-state-machine fail-sink contract (ADR 20261208-auth-flow-state-machine); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A session is signed out only when positively revoked — never on a transient failure",
+      "reason": "PR 04 session-port fail-safe revocation contract (ADR 20261208-auth-rebuild-ports-and-adapters; 20261106-server-side-session-revocation); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A session store that cannot be reached at all is never a forced sign-out",
+      "reason": "PR 04 session-port fail-safe contract — a store that throws yields cannot_verify, never a forced sign-out (ADR 20261208-auth-rebuild-ports-and-adapters); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "A refresh that cannot complete never forces a sign-out",
+      "reason": "PR 04 session-port fail-safe refresh contract (ADR 20261208-auth-rebuild-ports-and-adapters); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/service-skeleton.feature",
+      "title": "Every flow has exactly one cutover flag and all are inert",
+      "reason": "PR 04 cutover-flag registry inertness contract (ADR 20261208-auth-cutover-flags); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A valid device-bound request with a fresh proof is accepted",
+      "reason": "PR 05a BFF session+DPoP happy-path contract (ADR 20261211-auth-rebuild-session-store / 20261118-auth-data-access-bff-dpop); foundation spine, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A request with the reference but a proof from a different device key is refused",
+      "reason": "PR 05a DPoP bound-key check, threat T1 (ADR 20261118); foundation security scenario, not an owner AUTH-BDD scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A replayed DPoP proof is refused",
+      "reason": "PR 05a DPoP replay-cache refusal, RFC 9449 (ADR 20261118); foundation security scenario, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A DPoP proof without the current server nonce is refused",
+      "reason": "PR 05a DPoP nonce-freshness refusal, RFC 9449 (ADR 20261118); foundation security scenario, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "The session reference is delivered only as an HttpOnly __Host- cookie",
+      "reason": "PR 05a reference-cookie hardening, threat T5 (ADR 20261118); foundation security scenario, not an owner scenario."
+    },
+    {
+      "feature": "src/features/auth-rebuild/session-binding.feature",
+      "title": "A request is held or refused, and a forced sign-out happens only on positive revocation",
+      "reason": "PR 05a session fail-safe (revoked-vs-cannot-verify, ADR 20261106); foundation security scenario, not an owner scenario."
+    }
+  ],
+  "tickets": {
+    "1.1": {
+      "status": "in-progress",
+      "title": "Identity engine and settings as code",
+      "expectedScenarioCount": 12,
+      "note": "D-69 (merged D-47): auth setting values are hard-coded in the repo as the one source of truth and CI fails when code disagrees, with no live read and no credential. 10 owner scenarios are executable now in src/features/auth-rebuild/settings-as-code.feature via the registry/schema (parse-at-load), the code-versus-repo gate (check-auth-settings-source.mjs: Rule L 0933/0934, Rule S 0944), the single-source duration guard (0591/0931), and the SPK-3 grants/functions gate (check-db-grants-source.mjs, 0442). 0504/0505 are flow-deferred to session-lifecycle (Feature 3.3): the refresh-token reuse WINDOW is pinned in the registry now, the reuse BEHAVIOUR ships with 3.3 — so by rule C the ticket is in-progress, not done. 6 scenarios (0623/0932/0938/0939/0940/0941) are superseded by D-69 (in requirements-snapshot.json as 'superseded', not owned). ADR 20261208-auth-rebuild-feature-1.1-settings-as-code."
+    },
+    "1.9": {
+      "status": "done",
+      "title": "Reason code list",
+      "expectedScenarioCount": 1,
+      "note": "Live tasks (closed cause-tagged list, single-source CI gate, CODEOWNERS review, screen-text-from-list) shipped in PR 02 (#544). Its one owned scenario is owner-deferred with the KPI registry (D-70/D-66), so 'done' is honest under rule C."
+    },
+    "1.14": {
+      "status": "in-progress",
+      "title": "Auth activity log and event foundation",
+      "expectedScenarioCount": 33,
+      "foundationDelivered": "PR 02 (#544): the FOUNDATION — the typed/closed/no-raw-PII event contract and server-owned correlation id (4 executable BDD scenarios), the dedicated auth_activity_log store with admin-only RLS, server-side email hashing, outcome clamp and a 90-day prune (proven by supabase/tests/auth_activity_log_test.sql), all through the one record_event write path. The 33 enumerated per-flow/admin scenarios below are NOT yet executable; they land with their flows (PRs 2.x/3.x) and the security/admin slices, each forced executable by this gate when its owner lands.",
+      "correction": "The backlog ticket previously read 'Done' with AC#2 '31 of 33 scenarios pass now'. That predates the owner's two-PR rollout (D-52) and D-5 build order, under which per-flow emission lands with each flow. Reconciled to 'in-progress' here and in the backlog; see ADR 20261207-auth-requirement-traceability.",
+      "note_signup_depend": "2026-12-12 (PR 10): the sign-up flow was rebuilt (Feature 2.1/2.4), so its 9 owed 1.14 emission scenarios (0038/0058/0061/0099/0146/0154/0187/0377/0378) are now EXECUTABLE in sign-up.feature (Rule A). The remaining 24 land with their flows."
+    },
+    "2.2": {
+      "status": "in-progress",
+      "title": "Confirm my account",
+      "expectedScenarioCount": 41,
+      "note": "Feature 2.2 confirm-email flow (D-11/D-21/D-25/D-37/D-56/D-72). All 41 owned scenarios are executable in the blocking bdd job (src/features/auth-rebuild/flows/confirm-signup.feature) — AUTH-BDD-0083 un-deferred by the D-25 ruling (owner 2026-12-12, 'lock the code, not the member'). By rule C the ticket is still in-progress, not done: the inert edge function, React UI, and attempts-table migration cut over in a later flagged PR."
+    },
+    "2.1": {
+      "status": "in-progress",
+      "title": "Sign up with email and password",
+      "expectedScenarioCount": 28,
+      "note": "Feature 2.1 (D-45/D-18/D-57/D-24/D-73/D-30) + the 2026-12-12 owner build-time spec D-81 (email+password+confirm+3 agreements). 22 owned scenarios are executable now in sign-up.feature via the pure signup decider; 6 are deferred (0015->Feature 2.5; 0145/0626/0627->the realization slice; 0624->sign-in flow; 0638->password-reset flow). By rule C the ticket is in-progress: the inert edge fn, React screens, email templates and the account+consent migration cut over in the realization PR. ADR 20261212-auth-rebuild-signup."
+    },
+    "2.4": {
+      "status": "in-progress",
+      "title": "Sign up safety checks on the server",
+      "expectedScenarioCount": 17,
+      "note": "Feature 2.4 (D-18/D-31/D-57/D-58). 7 email-path scenarios are executable now in sign-up.feature via the signup decider (consent + 18+ + sanctions fail closed, member-role-only). 10 are deferred: the Google-path checks (0104/0120/0124/0131/0173/0180/0184/0662/1186) to the google-oauth flow (PR 11), and 1187 (consent-gated member pages) to the private-pages authorization slice. ADR 20261212-auth-rebuild-signup."
+    },
+    "2.3": {
+      "status": "in-progress",
+      "title": "Sign up with Google",
+      "expectedScenarioCount": 30,
+      "note": "Feature 2.3 (D-46 server-side PKCE / D-43 device-bound session / D-12 never auto-link to an unconfirmed account / D-18 same consent + safety on every path / D-45 role always member). 27 owned scenarios are executable now in google-oauth.feature via the pure google-decider driven identically by vitest units and the BDD steps: the OAuth return leg (CSRF/state/single-use/PKCE-verifier/freshness/exchange/verified-email + D-12 resolution) and the joining-questions finish leg (reusing the email flow's safety predicates). 3 are program-deferred: 0112 (joining-draft persistence), 0113 (faithful name storage), 1000 (browser return-page hardening) -> auth-google-realization (browser/edge, not a pure decision). By rule C the ticket is in-progress, not done. ADR 20261213-auth-rebuild-signup-google. Stacked on PR 10 to reuse the shared signup safety predicates. INERT: the decider is imported by no production module."
+    },
+    "2.5": {
+      "status": "in-progress",
+      "title": "Finish joining for stuck members",
+      "expectedScenarioCount": 23,
+      "note": "Feature 2.5 (D-21 A+B+C / D-20 / D-26 + the Task-7 reminders decision). ALL of 2.5 is owner-decided as of 2026-12-13 (D-21-C + reminders decided that day). PR 12 ships the member-routing slice (Tasks 1–4) executable now in finish-joining.feature via the pure finish-joining-decider + stuck-accounts (14 scenarios: stuck sign-in / sign-up-again / forgot-password / one-time email all issue a fresh code and KEEP the account+password; admin resend; the stuck-account health-view count; the one-time-email batch plan). The 7 cleanup/bot scenarios (0016, 0634–0637, 0639, 0640) are now EXECUTABLE (PR 12b) via the pure cleanup-decider (delete/keep eligibility, fail-closed) + cleanup-accounts (bounded batch + PII-free health view) under auth-cleanup.steps.ts: the DESTRUCTIVE 30-day hard-delete (D-21-C — never-confirmed, never-signed-in, emailed, past-window; audited, idempotent, dry-run-first, INERT behind the OFF flags) with 0636 the critical @security guard. The day-3/7/14 reminder cadence (Task 7) is settings-as-code and the extra deletion guards (never a signed-in account; never before the email; a mis-set cap deletes nothing) are proven at the UNIT layer — executable @auth BDD for the reminder series and those guards awaits owner-assigned AUTH-BDD ids and is flagged. By rule C the ticket stays in-progress ONLY because two ticket-listed ids still have NO authored scenario (below). Two ticket-listed ids have NO authored scenario on the Notion Use Cases page and are flagged to the owner for reconciliation: 0641 (cleanup-failure alerting, deferred decision D-15 — alerting out of scope) and 0032 (listed among pass-now but no body exists; owed, tracked to the auth-finish-joining program). ADR 20261213-auth-rebuild-finish-joining. Inert behind the existing OFF cutover flags (no new flag)."
+    }
+  },
+  "scenarios": [
+    {
+      "id": "AUTH-BDD-0442",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "edge",
+      "audience": "admin",
+      "title": "The live database matches the reviewed access rules after each release",
+      "note": "TR-6/SPK-3. The grants-and-functions gate (check-db-grants-source.mjs, ADR 20261209) derives the reviewed grant/lockdown rule sets from the repo migrations and compares them to the live database, failing on drift. The executable BDD step proves the repo-derivation half (extract-only); the live-comparison half runs in the daily config-preflight.yml sweep (07:00 UTC + manual), which fails loud and pages Discord — the post-release signal 0442 names ('after each release'). It is deliberately NOT a per-PR check: a full live-equality grant comparison reflects the whole mutable prod grant set, so a per-PR gate would block unrelated feature PRs on pre-existing out-of-band drift (against D-69's no-live-read-in-the-per-PR-path). The alerting-on-drift refinement is owner-deferred (D-15). Authored at src/features/auth-rebuild/settings-as-code.feature."
+    },
+    {
+      "id": "AUTH-BDD-0504",
+      "ticket": "1.1",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Whoever refreshes second with a copied refresh token ends the session",
+      "note": "The refresh-token reuse WINDOW (session.refreshReuseIntervalSeconds) is pinned in the registry now; the reuse-detection BEHAVIOUR ships with Feature 3.3 (session-lifecycle flow). Committed @pending in settings-as-code.feature; the 3.3 PR flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-0505",
+      "ticket": "1.1",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "Two of my tabs refresh within the reuse window",
+      "note": "Same as 0504: the reuse window is pinned here, the two-tabs-within-window behaviour lands with Feature 3.3. Committed @pending in settings-as-code.feature."
+    },
+    {
+      "id": "AUTH-BDD-0591",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Limits cannot be changed outside the repo",
+      "note": "Rewritten to D-69 form (owner-directed trace reconciliation 2026-12-08): the auth limits (email send rate D-3, password rules, code limits) are registry values; the single-source guard reds any limit hardcoded outside the registry. No live dashboard read."
+    },
+    {
+      "id": "AUTH-BDD-0621",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "The main address is checked against the identity engine",
+      "note": "Rewritten to D-69 form (owner-directed 2026-12-08): mainAddress + redirectAllowList are registry values validated by the one contract (canonical https, allow-list covers the host). The identity engine is set by hand to match; no live read."
+    },
+    {
+      "id": "AUTH-BDD-0931",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "I change a setting with a reviewed code change",
+      "note": "Rewritten to D-69 form (owner-directed 2026-12-08): a setting changes only through a reviewed edit to the registry file in version control; the single-source guard proves no second home exists for a value to drift from. The pre-D-69 deploy-apply/live-read draft is superseded."
+    },
+    {
+      "id": "AUTH-BDD-0933",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "negative",
+      "audience": "admin",
+      "title": "CI fails a pull request when code disagrees with the settings file",
+      "note": "D-69 code-versus-repo check (already rewritten in Notion). check-auth-settings-source.mjs Rule L reds a code-length literal that disagrees with the registry (the 6-slot box while the file says 8, HB-3)."
+    },
+    {
+      "id": "AUTH-BDD-0934",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "edge",
+      "audience": "admin",
+      "title": "The code box, the email, and the identity engine use one code length",
+      "note": "Rewritten to D-69 form (owner-directed 2026-12-08): TR-3. The confirmation code length has one home in the registry; the code-versus-repo gate reds any divergent literal, so box, email and engine all read the one value."
+    },
+    {
+      "id": "AUTH-BDD-0935",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "A setting outside its allowed range fails CI",
+      "note": "The zod contract reds each out-of-range example (code_length 5/11, code_lifetime_minutes 0, min_password_length 0) at load."
+    },
+    {
+      "id": "AUTH-BDD-0936",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "negative",
+      "audience": "admin",
+      "title": "An unknown setting in the file fails CI",
+      "note": "The contract's .strict() reds an unrecognised key (the 'code_lenght' typo) at load."
+    },
+    {
+      "id": "AUTH-BDD-0937",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "admin",
+      "title": "A setting missing from the file fails CI",
+      "note": "The contract reds a settings object missing a required value (the confirmation-code lifetime) at load."
+    },
+    {
+      "id": "AUTH-BDD-0944",
+      "ticket": "1.1",
+      "status": "executable",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Secret values are never stored in the settings file",
+      "note": "D-4. check-auth-settings-source.mjs Rule S reds a secret-shaped value (JWT / sk_ key / long hex) in the settings files; only secret NAMES may be stored, values stay in Supabase Vault."
+    },
+    {
+      "id": "AUTH-BDD-0928",
+      "ticket": "1.9",
+      "status": "deferred",
+      "authorityType": "decision",
+      "authority": "D-70",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Alert levels change only through the settings file",
+      "note": "Deferred with the KPI registry (D-70) and alerting (D-66). Owner-scoped out of this release."
+    },
+    {
+      "id": "AUTH-BDD-0038",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees each sign up step as an event with a reason",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0058",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "Recording the sign up event fails",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0061",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "error",
+      "audience": "admin",
+      "title": "An admin sees email send failures with their reason",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0099",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "timeout",
+      "audience": "admin",
+      "title": "An admin sees timeouts with their reason",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0146",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "Each step of a repeat sign up records an event with one request id",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0154",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "error",
+      "audience": "admin",
+      "title": "An admin sees repeat sign up events with their reason",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0187",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees the deletion and the new sign up as separate events",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0377",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "Every captcha step on sign up is recorded with Turnstile's error code",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0378",
+      "ticket": "1.14",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "One request id follows my sign up through every layer with no secrets logged",
+      "note": "Feature 1.14 activity emission for the sign-up flow — DE-PENDED by the 2.1 rebuild (Rule A). Executable in sign-up.feature: each decider-emitted event is built into a real AuthActivityEvent and validated through authActivityRequestSchema (typed, closed, no-secret, request-id). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0106",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees each Google sign up step as an event with a reason",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
+    },
+    {
+      "id": "AUTH-BDD-0119",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "error",
+      "audience": "admin",
+      "title": "An admin sees Google sign up failures with their reason",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
+    },
+    {
+      "id": "AUTH-BDD-0141",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "timeout",
+      "audience": "admin",
+      "title": "An admin sees Google sign up timeouts with their reason",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
+    },
+    {
+      "id": "AUTH-BDD-0170",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "happy",
+      "audience": "admin",
+      "title": "Each step of a repeat Google sign up records an event with one request id",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
+    },
+    {
+      "id": "AUTH-BDD-0206",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees the deletion and the new Google sign up as separate events",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
+    },
+    {
+      "id": "AUTH-BDD-0268",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every Google sign in step records an event with one request id",
+      "note": "Admin observability of the realized Google flow; executable when auth-google-realization lands."
+    },
+    {
+      "id": "AUTH-BDD-0294",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every login step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0402",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "edge",
+      "audience": "member",
+      "title": "Every captcha step on login is recorded with Turnstile's error code"
+    },
+    {
+      "id": "AUTH-BDD-0419",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "edge",
+      "audience": "admin",
+      "title": "An admin follows one login attempt by its request id"
+    },
+    {
+      "id": "AUTH-BDD-0756",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every password login step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0738",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "edge",
+      "audience": "member",
+      "title": "Every auth event really reaches the activity log",
+      "partialProof": "The no-silent-drop contract is proven at the foundation; end-to-end delivery is exercised as the first flow (sign-in) emits real events."
+    },
+    {
+      "id": "AUTH-BDD-0739",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "error",
+      "audience": "member",
+      "title": "A failed event write is reported, not swallowed",
+      "note": "Recording/report part lands with sign-in emission; the alert sub-part is owner-deferred (D-15)."
+    },
+    {
+      "id": "AUTH-BDD-0741",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "A burst of events loses none"
+    },
+    {
+      "id": "AUTH-BDD-0242",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "password-reset",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every reset step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0312",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every session step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0343",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every Google session step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0817",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every start up step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0749",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "Events are deleted after the retention period",
+      "partialProof": "The 90-day prune boundary (one day inside kept, one day past deleted) is already proven at the DB layer by supabase/tests/auth_activity_log_test.sql; the member-facing assertion lands with the session/flow surface."
+    },
+    {
+      "id": "AUTH-BDD-0794",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-out",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every sign out step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0844",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "mfa-two-step",
+      "category": "happy",
+      "audience": "member",
+      "title": "Every two step step records an event with one request id"
+    },
+    {
+      "id": "AUTH-BDD-0892",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-security-events",
+      "category": "error",
+      "audience": "admin",
+      "title": "The audit record cannot be saved"
+    },
+    {
+      "id": "AUTH-BDD-0993",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-security-events",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees signing key changes in the audit trail"
+    },
+    {
+      "id": "AUTH-BDD-0908",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-admin-history",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "History older than 7 days is still searchable",
+      "partialProof": "The 90-day store that outlives Supabase's 7-day window exists (migration 20261207120000); the admin searchability view lands with Feature 1.5."
+    },
+    {
+      "id": "AUTH-BDD-0952",
+      "ticket": "1.14",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-admin-history",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "Attempts older than 7 days are still found inside the retention period",
+      "partialProof": "Same store; admin lookup lands with Feature 1.5."
+    },
+    {
+      "id": "AUTH-BDD-0007",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I confirm on a different device than the one I signed up on",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0011",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I use the new code just before it expires",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0012",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I ask for a new code at the end of the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0014",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type a code from an old email from the old system",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0018",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I press Send me a new code in two tabs",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0035",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I confirm with the button in my email",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0041",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "An email safety scanner opens my confirm link first",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0042",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I open the confirm link on a different device",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0062",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "The code length comes from one setting",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0063",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code one digit short is not sent",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0064",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A pasted code that is too long is not cut",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0067",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "The code at the edge of its lifetime",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0068",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "Asking for a new code at the edge of the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0070",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type a wrong code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0071",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type a code from an older email",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0072",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I type an expired code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0082",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "No background job ever replaces my code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0083",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Too many wrong codes lock the code, not the member",
+      "note": "D-25 RULED (owner 2026-12-12 — 'lock the code, not the member'): the over-limit submit shows M-TOO-MANY and the code is dead, but the member can ALWAYS resend a fresh code immediately (try count reset), bounded only by the resend wait + caps (D-51); no account/flow lockout, so a stranger cannot DoS a member. Now executable as written; AUTH-BDD-0572 (immediate resend) stands; AUTH-BDD-0571/0581 show M-TOO-MANY on the same over-limit state (the decider returns one message per state, so 0083 forces it). confirm-signup.feature."
+    },
+    {
+      "id": "AUTH-BDD-0088",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I press Send me a new code in two tabs at once",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0095",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "I press Confirm with an empty code box",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0527",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "One code used once confirms the account",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0528",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "The same confirmation code is sent twice at once",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0529",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A script fires 50 copies of one code at once",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0536",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A resend finishes before a confirm with the old code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0537",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A confirm finishes before a resend",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0540",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code is refused once the server clock passes its expiry",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0568",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I type the right code on my first try",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0569",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I type a wrong code once and then the right code",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0570",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "My last allowed wrong try is still checked",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0571",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code stops working after the try limit",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0572",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I ask for a new code after my code was cancelled",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0573",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code works one second before it expires",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0574",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A code fails one second after it expires",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0581",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Many guesses for one code at the same moment",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0586",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "An empty code is not counted",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0587",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "A code longer than the code length counts as a wrong try",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0691",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I ask for a new code and get it",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0692",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I ask again before the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0693",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I ask again right after the wait time",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0702",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Twenty requests at once for one email",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0945",
+      "ticket": "2.2",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "Members get codes that fit the code box",
+      "note": "Feature 2.2 confirm flow — executable in src/features/auth-rebuild/flows/confirm-signup.feature, driving the production confirm decider (src/features/auth-rebuild/domain/confirm/**). Verbatim Notion steps; placeholders resolve from the one settings registry."
+    },
+    {
+      "id": "AUTH-BDD-0034",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I sign up with email and confirm with the code",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0057",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "The person check fails to load",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0073",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "My password does not meet the rules",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0074",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "The auth service checks the password rule, not only the screen",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0079",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A request that skips the screen cannot skip the checks",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0144",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I sign up again with my email and my same password",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0147",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I sign up again with my email and a different password",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0149",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "My account has both a password and Google",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0156",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "The already have an account email changes nothing",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0158",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Someone else's unconfirmed sign up used my email first",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0159",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "I sign up again before I confirmed my first sign up",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0161",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "admin",
+      "title": "An admin who signs up again keeps the same rights",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0163",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I sign up again while I am signed in on another device",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0164",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "permission",
+      "audience": "member",
+      "title": "Repeat sign up never changes my password, name, or role",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0168",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I try the email and password form with my Google email",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0178",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Someone tries to add a password to my Google account",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0357",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A real person with a solved captcha signs up",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0447",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A member signs up with a normal name and email",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0532",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Two devices sign up with the same email at once",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0548",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A new member signs up and gets the normal answer",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0625",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I sign up with my own email after an attacker did",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0628",
+      "ticket": "2.1",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "An attacker signs up again right before I confirm",
+      "note": "Feature 2.1 sign-up (email) command — executable in src/features/auth-rebuild/flows/sign-up.feature, driving the production signup decider (src/features/auth-rebuild/domain/signup/**). D-81 build-time spec (email + password + confirm + 3 agreements). Verbatim-faithful to the Notion scenario; step glue is flow-scoped (ADR 20261212-auth-rebuild-signup)."
+    },
+    {
+      "id": "AUTH-BDD-0015",
+      "ticket": "2.1",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Someone else tries to finish joining with my email"
+    },
+    {
+      "id": "AUTH-BDD-0145",
+      "ticket": "2.1",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-signup-realization",
+      "category": "accessibility",
+      "audience": "member",
+      "title": "The Sign in button in the email takes me to sign in with my email filled in"
+    },
+    {
+      "id": "AUTH-BDD-0624",
+      "ticket": "2.1",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "sign-in",
+      "category": "negative",
+      "audience": "member",
+      "title": "An attacker who used my email cannot log in before it is confirmed"
+    },
+    {
+      "id": "AUTH-BDD-0626",
+      "ticket": "2.1",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-signup-realization",
+      "category": "happy",
+      "audience": "member",
+      "title": "I confirm after more than one sign up and must set a new password"
+    },
+    {
+      "id": "AUTH-BDD-0627",
+      "ticket": "2.1",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-signup-realization",
+      "category": "boundary",
+      "audience": "member",
+      "title": "One sign up then confirm keeps my password"
+    },
+    {
+      "id": "AUTH-BDD-0638",
+      "ticket": "2.1",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "password-reset",
+      "category": "permission",
+      "audience": "member",
+      "title": "The attacker cannot reset the unconfirmed account's password"
+    },
+    {
+      "id": "AUTH-BDD-0036",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I agree to the privacy notice and terms when I sign up",
+      "note": "Feature 2.4 server safety checks (email path) — executable in sign-up.feature via the signup decider: consent (D-18) + 18+ age (D-57) + sanctions (D-58) fail closed, member-role-only strip (D-45). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0075",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I do not tick the agree box",
+      "note": "Feature 2.4 server safety checks (email path) — executable in sign-up.feature via the signup decider: consent (D-18) + 18+ age (D-57) + sanctions (D-58) fail closed, member-role-only strip (D-45). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0077",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "The safety checks block my sign up",
+      "note": "Feature 2.4 server safety checks (email path) — executable in sign-up.feature via the signup decider: consent (D-18) + 18+ age (D-57) + sanctions (D-58) fail closed, member-role-only strip (D-45). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0085",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "admin",
+      "title": "A sign up request that asks for admin rights gets none",
+      "note": "Feature 2.4 server safety checks (email path) — executable in sign-up.feature via the signup decider: consent (D-18) + 18+ age (D-57) + sanctions (D-58) fail closed, member-role-only strip (D-45). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0660",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A new member gets the member role only",
+      "note": "Feature 2.4 server safety checks (email path) — executable in sign-up.feature via the signup decider: consent (D-18) + 18+ age (D-57) + sanctions (D-58) fail closed, member-role-only strip (D-45). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0661",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Role fields in sign up data are dropped",
+      "note": "Feature 2.4 server safety checks (email path) — executable in sign-up.feature via the signup decider: consent (D-18) + 18+ age (D-57) + sanctions (D-58) fail closed, member-role-only strip (D-45). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0666",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Many sign ups with role fields at once get no roles",
+      "note": "Feature 2.4 server safety checks (email path) — executable in sign-up.feature via the signup decider: consent (D-18) + 18+ age (D-57) + sanctions (D-58) fail closed, member-role-only strip (D-45). ADR 20261212-auth-rebuild-signup."
+    },
+    {
+      "id": "AUTH-BDD-0104",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I agree to the privacy notice and terms on the Google path",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-0120",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "The age check at its edge",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-0124",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "I do not tick the agree box on the Google path",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-0131",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "admin",
+      "title": "A Google sign up request that asks for admin rights gets none",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-0173",
+      "ticket": "2.4",
+      "status": "deferred",
+      "authorityType": "decision",
+      "authority": "D-76",
+      "category": "edge",
+      "audience": "member",
+      "title": "The privacy notice changed since I joined",
+      "note": "Out of scope now (D-76): notice-version-change on repeat Google sign up; committed @pending."
+    },
+    {
+      "id": "AUTH-BDD-0180",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "My account was blocked by the safety checks",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-0184",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Repeat Google sign up never changes admin rights",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-0662",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Role claims from Google are ignored",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-1186",
+      "ticket": "2.4",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "The safety checks run on the server for every way of joining",
+      "note": "Executable in google-oauth.feature via the google-decider finish leg (PR 11)."
+    },
+    {
+      "id": "AUTH-BDD-1187",
+      "ticket": "2.4",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-private-pages",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Skipping the consent step gives no access"
+    },
+    {
+      "id": "AUTH-BDD-0103",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I sign up with Google"
+    },
+    {
+      "id": "AUTH-BDD-0112",
+      "ticket": "2.3",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "edge",
+      "audience": "member",
+      "title": "I close the tab during the joining questions",
+      "note": "Committed @pending in google-oauth.feature; browser/edge realization (auth-google-realization) flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-0113",
+      "ticket": "2.3",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "edge",
+      "audience": "member",
+      "title": "My Google name has an apostrophe or accented letters",
+      "note": "Committed @pending in google-oauth.feature; browser/edge realization (auth-google-realization) flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-0116",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "The exchange with the identity engine fails"
+    },
+    {
+      "id": "AUTH-BDD-0118",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "The safety check service fails"
+    },
+    {
+      "id": "AUTH-BDD-0123",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "The safety checks block my Google sign up"
+    },
+    {
+      "id": "AUTH-BDD-0125",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "My Google email is not verified by Google"
+    },
+    {
+      "id": "AUTH-BDD-0126",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Someone sends me a return link they started"
+    },
+    {
+      "id": "AUTH-BDD-0127",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A return link cannot be used twice"
+    },
+    {
+      "id": "AUTH-BDD-0129",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A request that skips the joining questions cannot make an account"
+    },
+    {
+      "id": "AUTH-BDD-0134",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "permission",
+      "audience": "member",
+      "title": "No member session starts before the safety checks pass"
+    },
+    {
+      "id": "AUTH-BDD-0138",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "Google sends back no email address"
+    },
+    {
+      "id": "AUTH-BDD-0172",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I never finished the joining questions"
+    },
+    {
+      "id": "AUTH-BDD-0174",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "I choose a different Google account"
+    },
+    {
+      "id": "AUTH-BDD-0179",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A return link cannot be reused on a repeat sign up"
+    },
+    {
+      "id": "AUTH-BDD-0269",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "My Google email is different from my Tech Fleet email"
+    },
+    {
+      "id": "AUTH-BDD-0279",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A Google return link my browser did not start"
+    },
+    {
+      "id": "AUTH-BDD-0282",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I start Google sign in in two tabs"
+    },
+    {
+      "id": "AUTH-BDD-0471",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A Google return link made on the attacker's device does not sign me in"
+    },
+    {
+      "id": "AUTH-BDD-0472",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "A Google return link with a bad state value is refused"
+    },
+    {
+      "id": "AUTH-BDD-0473",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A Google return link opened a second time is refused"
+    },
+    {
+      "id": "AUTH-BDD-0474",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "A Google return works only while its sign in attempt is fresh"
+    },
+    {
+      "id": "AUTH-BDD-0475",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "timeout",
+      "audience": "member",
+      "title": "A Google return after the sign in attempt expired is refused"
+    },
+    {
+      "id": "AUTH-BDD-0476",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Two tabs start Google sign in at once"
+    },
+    {
+      "id": "AUTH-BDD-0477",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "The Google code exchange fails after the state matched"
+    },
+    {
+      "id": "AUTH-BDD-0996",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "I sign in with Google using the exact return address"
+    },
+    {
+      "id": "AUTH-BDD-0999",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A code stolen from my return link cannot be traded on another device"
+    },
+    {
+      "id": "AUTH-BDD-1000",
+      "ticket": "2.3",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-google-realization",
+      "category": "adverse",
+      "audience": "member",
+      "title": "The code is removed from the return page before anything else loads",
+      "note": "Committed @pending in google-oauth.feature; browser/edge realization (auth-google-realization) flips it executable (rule A)."
+    },
+    {
+      "id": "AUTH-BDD-1004",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "error",
+      "audience": "member",
+      "title": "Google sends back an error instead of a code"
+    },
+    {
+      "id": "AUTH-BDD-1005",
+      "ticket": "2.3",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "A return link with no code and no error is refused"
+    },
+    {
+      "id": "AUTH-BDD-0001",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member signs in with the old password and finishes joining"
+    },
+    {
+      "id": "AUTH-BDD-0002",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member signs up again and keeps their password"
+    },
+    {
+      "id": "AUTH-BDD-0003",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member finishes joining through Forgot password"
+    },
+    {
+      "id": "AUTH-BDD-0004",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "member",
+      "title": "A stuck member confirms from the one-time finish-joining email"
+    },
+    {
+      "id": "AUTH-BDD-0006",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "edge",
+      "audience": "member",
+      "title": "A stuck member returns after many months"
+    },
+    {
+      "id": "AUTH-BDD-0022",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin sees how many accounts are stuck and resolved"
+    },
+    {
+      "id": "AUTH-BDD-0023",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin resends a confirmation email to a stuck member"
+    },
+    {
+      "id": "AUTH-BDD-0024",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "edge",
+      "audience": "admin",
+      "title": "A stuck account with a support note stays noted after confirming"
+    },
+    {
+      "id": "AUTH-BDD-0025",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "error",
+      "audience": "admin",
+      "title": "The one-time email job resumes without sending duplicates"
+    },
+    {
+      "id": "AUTH-BDD-0026",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "The one-time email batch stays under the email limit"
+    },
+    {
+      "id": "AUTH-BDD-0027",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "admin",
+      "title": "The stuck count updates on the next refresh"
+    },
+    {
+      "id": "AUTH-BDD-0029",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "admin",
+      "title": "Two admins resend to the same member at once"
+    },
+    {
+      "id": "AUTH-BDD-0031",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "admin",
+      "title": "No stuck accounts remain"
+    },
+    {
+      "id": "AUTH-BDD-0033",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "timeout",
+      "audience": "admin",
+      "title": "The stuck count is slow to compute"
+    },
+    {
+      "id": "AUTH-BDD-0016",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A bot account is stuck"
+    },
+    {
+      "id": "AUTH-BDD-0634",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "An unconfirmed account is kept until the cleanup time"
+    },
+    {
+      "id": "AUTH-BDD-0635",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "boundary",
+      "audience": "member",
+      "title": "An unconfirmed account past the cleanup time is removed"
+    },
+    {
+      "id": "AUTH-BDD-0636",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "negative",
+      "audience": "member",
+      "title": "Cleanup never removes a confirmed account"
+    },
+    {
+      "id": "AUTH-BDD-0637",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Cleanup skips an account that is being confirmed"
+    },
+    {
+      "id": "AUTH-BDD-0639",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "Many unconfirmed accounts are cleaned up in one run"
+    },
+    {
+      "id": "AUTH-BDD-0640",
+      "ticket": "2.5",
+      "status": "executable",
+      "category": "happy",
+      "audience": "admin",
+      "title": "Admins see unconfirmed and removed counts"
+    },
+    {
+      "id": "AUTH-BDD-0641",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "decision",
+      "authority": "D-15",
+      "category": "adverse",
+      "audience": "admin",
+      "title": "Cleanup-job failure is surfaced to admins",
+      "note": "NOT authored on the Notion Use Cases page (use case 2 ends at 0640). The ticket lists it as the cleanup-failure alert; alerting is out of scope by D-15. Recorded deferred and FLAGGED TO THE OWNER for reconciliation — not invented as a body here."
+    },
+    {
+      "id": "AUTH-BDD-0032",
+      "ticket": "2.5",
+      "status": "deferred",
+      "authorityType": "program",
+      "authority": "auth-finish-joining",
+      "category": "empty-overflow",
+      "audience": "admin",
+      "title": "Hundreds of accounts are stuck at once",
+      "note": "NOT authored on the Notion Use Cases page (the list jumps 0031 -> 0033). The ticket lists it among pass-now scenarios but no scenario body exists. Owed work tracked to the auth-finish-joining program and FLAGGED TO THE OWNER for reconciliation — not invented as a body here."
+    }
+  ]
+}

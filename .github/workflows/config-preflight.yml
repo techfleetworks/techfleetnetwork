@@ -26,17 +26,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Checkout + Node are needed by the grants step (node scripts/ci/check-db-grants-source.mjs,
+      # which also readdirSync's supabase/migrations); the curl/jq steps do not use them but the
+      # checkout is harmless for them. SHAs pinned to match ci.yml. Node (from .nvmrc, currently 22) has global fetch.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
       # Self-healing guard: when the Management-API / service-role secrets are
       # not yet migrated to this project, SKIP (green) instead of failing red.
       # The check reactivates automatically the moment the secrets are set —
       # see baseline-restoration D-2. This keeps CI green without deleting the
       # drift guard (which caught the July signup/reset outage).
+      # Two outputs: `present` (BOTH secrets — the curl + readiness steps need the service-role key too)
+      # and `mgmt_present` (the Management-API token alone — all the grants/schema step needs), so the
+      # grants reconciliation is not skip-greened just because the service-role key is absent.
       - name: Guard — required secrets present
         id: guard
         env:
           MGMT: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SRK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
+          if [ -n "$MGMT" ]; then
+            echo "mgmt_present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mgmt_present=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ -z "$MGMT" ] || [ -z "$SRK" ]; then
             echo "::notice::Config preflight SKIPPED — SUPABASE_ACCESS_TOKEN / SUPABASE_SERVICE_ROLE_KEY not set on this project yet (baseline-restoration D-2). Set them to activate this drift guard."
             echo "present=false" >> "$GITHUB_OUTPUT"
@@ -66,6 +83,20 @@ jobs:
             fail=1
           fi
           exit $fail
+
+      # Live grant + function-privilege reconciliation (ADR 20261209; Feature 1.1 TR-6 / SPK-3 /
+      # AUTH-BDD-0442). This is the privilege half ADR-0036's schema-presence gate leaves unverified:
+      # it derives the reviewed grant/lockdown rule sets from the committed migrations and compares them
+      # against the LIVE database, failing on under-grant (a committed GRANT never applied — the
+      # 42501/PGRST202 outage class) or over-grant (a committed REVOKE/lockdown never applied — the
+      # anon/PUBLIC authorization-leak class). It lives in this daily sweep, not the per-PR gate, because
+      # it reflects the whole mutable prod grant set, not what one PR declares. Needs only the
+      # Management-API token (same as the schema sweep); fails closed on no token / unreachable.
+      - name: Database grants — live GRANT/REVOKE state matches the reviewed migrations (ADR 20261209, SPK-3)
+        if: steps.guard.outputs.mgmt_present == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/ci/check-db-grants-source.mjs
 
       - name: Database readiness — environment_readiness() has no missing/error rows
         if: steps.guard.outputs.present == 'true'

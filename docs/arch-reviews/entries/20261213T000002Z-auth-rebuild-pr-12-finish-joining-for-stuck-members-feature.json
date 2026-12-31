@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-13",
+  "ref": "feat/auth-rebuild-finish-joining (vs origin/main 66d64a938)",
+  "scope": "Auth rebuild PR 12 -- finish-joining for stuck members (Feature 2.5), member-routing slice (Tasks 1-4): executable BDD (14 executable in finish-joining.feature -- stuck sign-in/sign-up-again/forgot-password/one-time-email routing, admin resend, stuck-account health count, one-time-email batch plan) + three pure modules (finish-joining-decider, finish-joining-messages, stuck-accounts), contract-first, additive and INERT (no production importer; rides existing OFF cutover flags, no new flag). The DESTRUCTIVE cleanup/deletion job (D-21-C, decided 2026-12-13) + reminder series split to follow-up PR 12b for isolated compliance/security review; those 7 scenarios committed @pending -> auth-finish-joining realization program. Notion-faithful scope (ticket 2.5 owns 23: 14 exec + 9 deferred; 0032/0641 absent on the Use Cases page, flagged to owner).",
+  "files": [
+    "src/features/auth-rebuild/domain/signup/finish-joining-decider.ts",
+    "src/features/auth-rebuild/domain/signup/finish-joining-messages.ts",
+    "src/features/auth-rebuild/domain/signup/stuck-accounts.ts",
+    "src/features/auth-rebuild/domain/signup/__tests__/finish-joining-decider.test.ts",
+    "src/features/auth-rebuild/domain/signup/__tests__/stuck-accounts.test.ts",
+    "src/features/auth-rebuild/flows/finish-joining.feature",
+    "features/step_definitions/auth-finish-joining.steps.ts",
+    "features/INDEX.md",
+    "features/bdd-index.json",
+    "features/auth-rebuild/requirement-map.json",
+    "features/auth-rebuild/requirements-snapshot.json",
+    "scripts/ci/emit-bdd-index.mjs",
+    "docs/adr/20261213-auth-rebuild-finish-joining.md"
+  ],
+  "matrix": {
+    "files": 4,
+    "questions": 4,
+    "cells": 16,
+    "findings": 1,
+    "note": "4 code files (finish-joining-decider.ts, finish-joining-messages.ts, stuck-accounts.ts, auth-finish-joining.steps.ts) x 4 questions. 15 cells cleared with re-runnable evidence; 1 LOW data-ownership finding (F1) FIXED before commit.",
+    "questions_detail": {
+      "boundary": "cleared -- all three modules pure, value-returning, injected now; the decider ROUTES into the already-built confirm flow (Feature 2.2) via value flags (issueNewCode/issueResetLink/signsInOnConfirm) and does NOT re-implement code issuance/verification (no confirm-code import, no code-gen/verify logic). stuck-accounts health view has no address field by construction; batch budget reserves live headroom. No rule in a handler/UI.",
+      "ownership": "cleared (1 LOW F1, FIXED) -- message->reason mapping now single-sourced in FINISH_JOINING_MESSAGE_REASON and CONSUMED by the decider (reason read from the map keyed by the chosen message); the closed 19-code reason list is NOT grown (invalid_credentials/mfa_required pre-exist); new signals are D-65 activity events validated through authActivityRequestSchema; settings read as resolved inputs, no second settings source; summarizeStuck derives totalStuck from byAge (computed, not a stored total).",
+      "dependency": "cleared -- grep battery clean: zero request/response/session/cookie/http/window/document/fetch/supabase/createClient symbols in the three domain files (only doc-comment words); imports are type-only (CauseTag/ReasonCode + event/message types) plus the one value import of FINISH_JOINING_MESSAGE_REASON (a pure Object.freeze constants module); stuck-accounts imports nothing; now injected, no Date.now().",
+      "error-handling": "cleared -- every decider branch returns a typed value (no throw across a boundary, no swallow->null/false, no empty catch); passwordMatches===true STRICT guard means a missing/undefined value fails SAFE to login_refused (no code, no sign-in); a reset never signs in (D-26); decideAdminResend refuses (mfa_required / null) rather than silently proceeding; planFinishJoiningBatch floors the budget with Math.max(0,...) and sends nothing on empty/none (no fail-open); canonicalFinishJoiningEvent throws loudly (reports) on an unknown name."
+    }
+  },
+  "grep_battery": [
+    "rg -i (request|response|session|cookie|req.|res.|window|document|localStorage|fetch|supabase|createClient) finish-joining-decider.ts finish-joining-messages.ts stuck-accounts.ts -> 5 hits ALL in prose/doc-comments; zero real transport/client symbols",
+    "rg finish-joining-decider|stuck-accounts|finish-joining-messages src supabase (ex-tests, ex-feature) -> only the decider importing its own messages module + ADR/feature doc-comments; supabase/ NO MATCHES; live importers only __tests__/*.test.ts + auth-finish-joining.steps.ts -> INERT, no production import",
+    "rg FINISH_JOINING_MESSAGE_REASON -> now consumed by finish-joining-decider.ts (map is the single owner; was a dead export, F1 fixed) + asserted by a single-source guard test",
+    "closed reason list: reason-codes.schema.ts UNTOUCHED (REASON_CODES 19 codes not in diff); invalid_credentials/mfa_required pre-exist; routing/policy messages carry null",
+    "node scripts/ci/check-auth-rebuild-reason-codes-single-source.mjs -> OK 39 files 0 violations; check-auth-rebuild-settings-single-source.mjs -> OK 39 files 0 violations"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "question": "data-ownership",
+      "severity": "low",
+      "file": "src/features/auth-rebuild/domain/signup/finish-joining-decider.ts",
+      "note": "FINISH_JOINING_MESSAGE_REASON (the declared message->reason owner) was a DEAD export: the decider re-literalized the identical {invalid_credentials, person} pair inline at the M-LOGIN-FAIL branch, so the fact lived in two places (CLAUDE.md data-ownership red flag -- two copies drift).",
+      "resolution": "FIXED -- the decider now reads `reason` from FINISH_JOINING_MESSAGE_REASON keyed by the message it chose (all four message-bearing entry branches), making the map the single owner; a new single-source guard test asserts decider reason === map entry so they can never diverge."
+    }
+  ],
+  "nits_cleared": [
+    {
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "finish-joining-decider.ts",
+      "note": "no new port added for the stuck-account internal state",
+      "verdict": "cleared -- CORRECT per the signup-decider precedent: a port is added only for a genuinely external service (sanctions/marketing); the stuck-account state is internal account data read by the orchestrator, so a stuck-account.port for one not-yet-existent caller would be speculative generality."
+    },
+    {
+      "question": "under-engineering",
+      "severity": "low",
+      "file": "finish-joining-messages.ts",
+      "note": "FINISH_JOINING_MESSAGE_TEXT not yet consumed",
+      "verdict": "cleared -- contract-first dark-launch artifact with a clear forward use (the realization slice renders copy keyed by code), matching the confirm/signup message-table precedent."
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture (arch-gate --changed) -> PASS, 4 changed code files scanned, 0 violations, exit 0 (re-run after the F1 fix)",
+  "other_gates": "typecheck (scripts/ci/typecheck.mjs, 3 projects) exit 0 (783/2/1112 files, 0 errors); eslint changed .ts --max-warnings=0 exit 0; vitest finish-joining-decider + stuck-accounts 30/30; cucumber full run 205 scenarios/1063 steps pass (incl 14 executable finish-joining; @pending realization excluded); check-bdd-runner exit 0 (33 features, auth surface live, 161 executable @auth); check-auth-requirement-traceability exit 0 (185 owner-decided across 8 tickets, 138 exec/47 deferred, snapshot matches, no rebuilt flow leaves a deferred scenario); reason-codes + settings single-source exit 0; check-adr-number-collision exit 0 (153 ADRs, no collision); traceability + bdd-runner smoke tests 28/28 (the 5 failing smoke tests are pre-existing gate-shelling timeouts hitting the 15s per-test limit in the slow worktree, not PR 12).",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch; PASS with 1 LOW data-ownership finding (F1), FIXED before commit",
+  "pending": "PR 12b follow-up (owner-decided, split for isolated review): the DESTRUCTIVE 30-day hard-delete cleanup job (D-21-C: never-confirmed AND never-signed-in, 30 days after the finish-joining email) + the capped reminder series (Task 7), with owasp + compliance-data-lifecycle care and @security guard scenarios (0016, 0634-0637, 0639, 0640 @pending -> auth-finish-joining realization program). Absent on the Notion Use Cases page, flagged to owner: 0032 (listed pass-now, no body -> program), 0641 (cleanup-fail alert -> decision D-15, alerting out of scope). No Task-7 reminder scenario body exists on the page -- flagged to owner.",
+  "verdict": "PASS (1 LOW data-ownership finding F1, FIXED before commit; 16 code cells observed clean after the fix)"
+}

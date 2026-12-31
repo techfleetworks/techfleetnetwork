@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-13",
+  "ref": "feat/auth-rebuild-signup (vs origin/main 01c4248a2)",
+  "scope": "Auth rebuild PR 10 -- email sign-up command (Features 2.1 + 2.4): executable BDD (38 executable in sign-up.feature -- 22 of 2.1's 28 email-path, 7 of 2.4's 17 email-path, + 9 de-pended Feature-1.14 emission scenarios) + pure signup decider + rules + sanctions/marketing PORTS + consent.noticeVersion settings field, contract-first, additive and inert behind auth_signup (default OFF). Google path (PR 11) + edge fn / migration / adapters / React deferred per ADR 20261212-auth-rebuild-signup to a realization slice. Notion-faithful scope (2.1 owns 28, 2.4 owns 17, verified from both ticket pages).",
+  "files": [
+    "src/features/auth-rebuild/domain/signup/signup-decider.ts",
+    "src/features/auth-rebuild/domain/signup/signup-rules.ts",
+    "src/features/auth-rebuild/domain/signup/signup-messages.ts",
+    "src/features/auth-rebuild/domain/signup/__tests__/signup-rules.test.ts",
+    "src/features/auth-rebuild/domain/ports/sanctions-screen.port.ts",
+    "src/features/auth-rebuild/domain/ports/marketing-subscribe.port.ts",
+    "src/features/auth-rebuild/domain/settings/auth-settings.schema.ts",
+    "src/features/auth-rebuild/domain/settings/auth-settings.registry.ts",
+    "src/features/auth-rebuild/flows/sign-up.feature",
+    "features/step_definitions/auth-signup.steps.ts",
+    "features/step_definitions/auth-settings-as-code.steps.ts",
+    "features/INDEX.md",
+    "features/bdd-index.json",
+    "features/auth-rebuild/requirement-map.json",
+    "features/auth-rebuild/requirements-snapshot.json",
+    "scripts/ci/emit-bdd-index.mjs",
+    "docs/adr/20261212-auth-rebuild-signup.md"
+  ],
+  "matrix": {
+    "files": 9,
+    "questions": 4,
+    "cells": 36,
+    "findings": 2,
+    "questions_detail": {
+      "boundary": "cleared (1 low finding F2, FIXED) -- all sign-up decision logic (gate order, account-state switch, input rules, role-strip) lives in domain/signup as pure value-returning fns; ports declare interfaces only; step defs are test glue. F2: orphaned M-SET-NEW-PASSWORD message declared in signup vocab but returned by no decider path and not declared by the confirm flow that renders it -- REMOVED (the confirm flow owns that string; decider expresses D-56 purely via actions.setPasswordAtConfirm).",
+      "ownership": "cleared -- decider owns the decision + actions; signup-messages MAPS onto the existing closed 19-code reason-code list (weak_password/captcha_required/rate_limited/service_unavailable/unexpected all pre-exist) and grows nothing; consent.noticeVersion is single-sourced in the settings registry; marketing has no outcome field in the decider (a subscribe failure cannot block/rollback -- recover/report).",
+      "dependency": "cleared (1 low finding F1, FIXED) -- grep battery clean: zero request/response/session/cookie/http/window/document/fetch/supabase/createClient symbols in domain/signup or domain/ports (only doc-comment words + one test prose string); decider imports only settings registry + rules + message/reason types; Date.now() ABSENT (now injected). F1: the decider's FLATTENED sanctions enum shared the name SanctionsOutcome with the port's object-shaped type (one-name-per-concept D-6 drift at the fail-closed seam) -- RENAMED to ResolvedSanctions, port keeps SanctionsOutcome.",
+      "error-handling": "cleared -- every decider path returns a typed SignupDecision (no throw across a boundary, no swallow->null/false, no empty catch); the email-send-failure path REPORTS (outcome refused + account_created + fail event + compensateDelete:true, D-73 rollback), sanctions FAIL CLOSED (only clear passes), marketing recover/report; canonicalSignupEvent throws loudly on an undeclared synonym; schema/registry parse fails fast at module load (.strict())."
+    }
+  },
+  "grep_battery": [
+    "rg -i (request|response|session|cookie|req.|res.|window|document|localStorage|fetch|supabase|createClient) src/features/auth-rebuild/domain/signup src/features/auth-rebuild/domain/ports -> only doc-comment words + the test prose string 'a request carrying only the allowed fields'; zero HTTP/DOM/DB symbols in logic",
+    "rg (empty-catch|.catch(()=>|return null|false) src/features/auth-rebuild/domain/signup src/features/auth-rebuild/domain/ports -> NO MATCHES (only throw is canonicalSignupEvent fail-loud on unknown event)",
+    "rg decideSignup -l -> only the decider, sign-up.feature, auth-signup.steps.ts, the ADR -- NO PRODUCTION/EDGE IMPORT (inert, auth_signup OFF with no flag row)",
+    "closed reason list: the 5 codes signup-messages maps to (weak_password/captcha_required/rate_limited/service_unavailable/unexpected) ALL pre-exist in reason-codes.schema.ts REASON_CODES -- list not grown; policy/validation refusals carry null not a mislabeled KPI code",
+    "sanctions fail-closed: decider sanctionsOk = ctx.sanctions === 'clear' (hit + unavailable both refuse)",
+    "role-strip: stripPrivilegedFields reads only KEYS never values; roleGranted hard-coded 'member' on the sole create path"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "question": "dependency-direction",
+      "severity": "low",
+      "file": "src/features/auth-rebuild/domain/signup/signup-decider.ts",
+      "note": "duplicate exported type name SanctionsOutcome across the port (object-shaped) and the decider (flattened enum) in one feature -- one-name-per-concept (D-6) drift at the fail-closed seam; a realization-slice auto-import could grab the wrong one.",
+      "resolution": "FIXED -- decider enum renamed to ResolvedSanctions with a doc-comment naming the port as sole owner of SanctionsOutcome and the collapse as the orchestrator's job."
+    },
+    {
+      "id": "F2",
+      "question": "boundary-placement",
+      "severity": "low",
+      "file": "src/features/auth-rebuild/domain/signup/signup-messages.ts",
+      "note": "M-SET-NEW-PASSWORD declared in the sign-up message vocab (key + text + reason) but returned by no decider path and NOT declared by confirm-messages.ts (the flow that renders it) -- an orphaned string, two-owner wording risk.",
+      "resolution": "FIXED -- removed from signup vocab (key, text, reason-map); two doc-comments remain that correctly attribute the string to the confirm flow. The decider expresses D-56 via actions.setPasswordAtConfirm/invalidatesEarlierPasswords, unchanged."
+    }
+  ],
+  "nits_cleared": [
+    {
+      "question": "error-handling",
+      "severity": "low",
+      "file": "signup-decider.ts",
+      "note": "the account-state switch has no default: assertNever(...)",
+      "verdict": "cleared -- all 6 union variants return, so TS2366 makes adding a variant a compile error; consistent with the precedent confirm-code.ts which also omits it"
+    },
+    {
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "ports/*.port.ts",
+      "note": "ports consumed by nothing yet",
+      "verdict": "cleared -- contract-first by design, matches the confirm precedent; the adapters are the deferred realization slice"
+    }
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS, 8 changed files scanned, 0 violations, exit 0 (re-run after F1/F2 fixes)",
+  "other_gates": "typecheck (tsc --noEmit -p tsconfig.app.json) exit 0, no signup errors; eslint changed signup/ports/steps .ts exit 0; vitest src/features/auth-rebuild/domain/signup 16/16; cucumber full run 150 scenarios/742 steps pass (incl 38 executable sign-up scenarios); check-bdd-runner exit 0 (auth surface live, 112 executable @auth); check-auth-requirement-traceability exit 0 (132 owner-decided across 6 tickets, 89 executable/43 deferred, snapshot matches, no rebuilt flow leaves a deferred scenario); check-adr-number-collision exit 0; bdd-index.json regenerated",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch; PASS with 2 LOW findings (F1 dependency, F2 boundary), both FIXED in this PR before commit",
+  "pending": "D-51 VERIFIED DECIDED (3/hr/address + 6/day ceiling + per-sender cap) -- Task 3 is NOT blocked, nothing @pending:D-51; the per-send LIMIT VALUES are config-as-code in the realization slice, the decider models the budget-exceeded OUTCOME (M-EMAIL-BUSY->rate_limited). Deferred (named authorities in the ledger, not dropped): Google path (0104/0120/0124/0131/0173/0180/0184/0662/1186)->google-oauth flow (PR 11); 0015->Feature 2.5; 0145/0626/0627->signup realization slice; 0624->sign-in flow; 0638->password-reset flow; 1187->private-pages authz slice.",
+  "verdict": "PASS (2 LOW findings F1/F2, BOTH FIXED before commit; 36 code cells observed clean after fixes)"
+}

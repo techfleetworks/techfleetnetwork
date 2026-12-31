@@ -86,8 +86,8 @@ const ResetPasswordPage = lazy(() => import("@/features/auth/ui/ResetPasswordScr
 const ConfirmRecoveryLinkPage = lazy(() => import("./pages/ConfirmRecoveryLinkPage"));
 const ConfirmSignupPage = lazy(() => import("./pages/ConfirmSignupPage"));
 const ProfileSetupPage = lazy(() => import("./pages/ProfileSetupPage"));
-// The new mandatory Welcome Flow (replaces the legacy WelcomeWizard at /welcome; the
-// legacy page is retired in a later PR). Reachable only by direct nav in PR2 (ungated).
+// The Welcome Flow at /welcome (replaced the legacy WelcomeWizard, now retired). Still
+// ungated — reachable by direct nav and the Courses entry; the route gate ships in PR5.
 const WelcomePage = lazy(() => import("./pages/WelcomePage"));
 const FirstStepsPage = lazy(() => import("./pages/FirstStepsPage"));
 const SecondStepsPage = lazy(() => import("./pages/SecondStepsPage"));
@@ -96,6 +96,9 @@ const ProjectTrainingPage = lazy(() => import("./pages/ProjectTrainingPage"));
 const VolunteerTeamsPage = lazy(() => import("./pages/VolunteerTeamsPage"));
 const DiscordCoursePage = lazy(() => import("./pages/DiscordCoursePage"));
 const TrainingPage = lazy(() => import("./pages/TrainingPage"));
+const CoursesRoute = lazy(() => import("./pages/CoursesRoute"));
+const PublicClassDetailPage = lazy(() => import("./pages/PublicClassDetailPage"));
+const CourseDetailRoute = lazy(() => import("./pages/CourseDetailRoute"));
 const ResourcesPage = lazy(() => import("./pages/ResourcesPage"));
 
 const ChatPage = lazy(() => import("./pages/ChatPage"));
@@ -107,7 +110,7 @@ const ApplicationsPage = lazy(() => import("./pages/ApplicationsPage"));
 const GeneralApplicationPage = lazy(() => import("./pages/GeneralApplicationPage"));
 const MyProjectApplicationsPage = lazy(() => import("./pages/MyProjectApplicationsPage"));
 const ProjectApplicationStatusPage = lazy(() => import("./pages/ProjectApplicationStatusPage"));
-const ProjectOpeningsPage = lazy(() => import("./pages/ProjectOpeningsPage"));
+const ProjectOpeningsRoute = lazy(() => import("./pages/ProjectOpeningsRoute"));
 const UserAdminPage = lazy(() => import("./pages/UserAdminPage"));
 const ConfirmAdminPage = lazy(() => import("./pages/ConfirmAdminPage"));
 const ActivityLogPage = lazy(() => import("./pages/ActivityLogPage"));
@@ -293,14 +296,15 @@ const App = () => (
                         }
                       />
 
-                      <Route
-                        path="/courses"
-                        element={
-                          <ProtectedRoute>
-                            <TrainingPage />
-                          </ProtectedRoute>
-                        }
-                      />
+                      {/* Public-access B10: /courses serves the public catalog to
+                          anonymous visitors and the member TrainingPage to signed-in
+                          users (auth branch in CoursesRoute) — same URL, no ProtectedRoute. */}
+                      <Route path="/courses" element={<CoursesRoute />} />
+                      <Route path="/classes/:slug" element={<PublicClassDetailPage />} />
+                      {/* Public-access B12: a free Core-course detail. Singular
+                          /course/:courseKey avoids colliding with the per-course
+                          authed /courses/<slug> routes below; auth-branched. */}
+                      <Route path="/course/:courseKey" element={<CourseDetailRoute />} />
                       <Route
                         path="/curriculum"
                         element={
@@ -447,14 +451,9 @@ const App = () => (
                           </ProtectedRoute>
                         }
                       />
-                      <Route
-                        path="/project-openings"
-                        element={
-                          <ProtectedRoute>
-                            <ProjectOpeningsPage />
-                          </ProtectedRoute>
-                        }
-                      />
+                      {/* Auth-branched (B11): members get the progress-rich page,
+                          anon gets the public openings catalog — same URL. */}
+                      <Route path="/project-openings" element={<ProjectOpeningsRoute />} />
                       <Route
                         path="/project-openings/:projectId"
                         element={<ProjectOpeningDetailPage />}

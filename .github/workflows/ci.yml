@@ -155,6 +155,17 @@ jobs:
       - name: Test — detect-changes fails open (RC1)
         run: node scripts/ci/detect-changed-paths.test.mjs
 
+      # Transitive-skip gate hole (ADR 20261213-e2e-gate-transitive-skip): a job whose `if`
+      # lacks a status-check function and `needs` the always() `gate` aggregator is silently
+      # SKIPPED whenever an aggregator ancestor is skipped (migration-smoke / db-schema-gate /
+      # deno-check on a front-end-only PR) — which is how the Playwright e2e layer stopped
+      # gating front-end-only PRs. The guard asserts no such job exists; the test pins it
+      # (reddens if the fix is reverted).
+      - name: Guard — no job can be transitively skip-poisoned by an always() aggregator
+        run: node scripts/ci/verify-workflow-aggregator-skip.mjs
+      - name: Test — workflow aggregator-skip guard (red-on-revert)
+        run: node scripts/ci/verify-workflow-aggregator-skip.test.mjs
+
       # Lockfile guard — npm is canonical. A stray bun.lock made Cloudflare
       # build with bun (can't parse nested overrides) and froze prod 11 days.
       - name: Guard — no stray non-npm lockfiles
@@ -174,12 +185,27 @@ jobs:
       - name: Guard — no duplicate migration version prefixes
         run: node scripts/ci/check-migration-version-collision.mjs
 
+      # Migration-order guard — a NEW migration must not be BACK-DATED (version <= the latest
+      # already on base). `supabase db push` (the ADR-0045 auto-applier) refuses an out-of-order
+      # migration ("Found local migration files to be inserted before the last migration"), so a
+      # back-dated one stalls committed-but-unapplied (the PR #534 cohort failure). Needs origin/main
+      # to compute base's max — hence this job's fetch-depth: 0. ci-lane: bespoke. ADR 20261211.
+      - name: Guard — no back-dated migrations (order vs base)
+        run: node scripts/ci/check-migration-order.mjs
+
       # ADR-number guard — two ADRs sharing a number is the same collision class
       # (parallel PRs each grab "next number"). 0009/0013/0014/0016 already doubled
       # because nothing guarded it; this blocks NEW collisions (0013/0014/0016 are
       # grandfathered in the script). See docs/adr/0019-architecture-gate.md.
       - name: Guard — no duplicate ADR numbers
         run: node scripts/ci/check-adr-number-collision.mjs
+
+      # Arch-review ledger — the review log is one-file-per-entry under docs/arch-reviews/entries/;
+      # the shared docs/arch-reviews/log.jsonl is RETIRED and forbidden. Two PRs appending to one
+      # shared file collide on merge (the PR #562 block — the same collision class as duplicate ADR
+      # numbers / migration versions). This blocks its reappearance. ci-lane: bespoke. ADR 20261213.
+      - name: Guard — arch-review ledger is per-file (no shared log.jsonl)
+        run: node scripts/ci/check-arch-review-log.mjs
 
       # Meta-guard (GATE-INTEGRITY-001) — the checks must not pass falsely. Fails if
       # any guard swallows an error into exit(0) (a false green). See the gate-
@@ -406,8 +432,9 @@ jobs:
   # this job EXECUTES the implemented subset in strict cucumber-js (an undefined /
   # pending step is a hard failure — a scenario not wired to code cannot pass) and
   # reconciles the committed BDD datastore against the feature files so no scenario
-  # is silently dropped and auth features never run here. Unconditional (like
-  # security-owasp) so the behavioural contract is checked on everything that ships.
+  # is silently dropped. Auth features now RUN here (ADR 20261206-auth-rebuild-test-cutover):
+  # the guard enforces the auth contract stays live (>=1 @auth feature executes).
+  # Unconditional (like security-owasp) so the behavioural contract is checked on everything.
   # check-bdd-runner.mjs is a ci-lane:bespoke guard, wired by its own step below.
   # See docs/adr/20261110-gherkin-executable-runner.md.
   # ---------------------------------------------------------------------------
@@ -425,13 +452,25 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Restore node_modules
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: node-modules-${{ github.sha }}
           path: /tmp
       - run: tar --use-compress-program="zstd -d" -xf /tmp/node_modules.tar.zst
-      - name: BDD index integrity (datastore in sync, auth excluded, non-vacuous)
+      - name: BDD index integrity (derivation valid, auth contract live, non-vacuous, human view in sync)
         run: node scripts/ci/check-bdd-runner.mjs
+      # The generated BDD datastore (features/bdd-index.json) is DERIVED, not committed — a committed
+      # generated artifact re-conflicts every parallel PR on merge. This guard fails if it is ever
+      # re-committed (a pre-removal branch, or `git add -f`). ci-lane: bespoke, wired by this step.
+      # See docs/adr/20261213-generated-bdd-index-not-committed.md.
+      - name: Guard — generated BDD datastore is not committed
+        run: node scripts/ci/check-generated-bdd-index-uncommitted.mjs
+      # Requirement traceability (ADR 20261207-auth-requirement-traceability) — every owner-decided auth
+      # scenario (AUTH-BDD-####) is traced to executable coverage or a valid deferral authority; a rebuilt
+      # flow cannot leave its owed scenarios deferred, and a ticket cannot read "done" while it owes
+      # flow/program work. ci-lane: bespoke, wired by this step.
+      - name: Auth requirement traceability (no silently-dropped or orphaned requirement)
+        run: node scripts/ci/check-auth-requirement-traceability.mjs
       - name: Run executable Gherkin scenarios (strict)
         run: npm run test:bdd
 
@@ -714,6 +753,15 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/ci/check-db-schema-present.mjs
+      # NOTE: the LIVE grants + function-privilege reconciliation (check-db-grants-source.mjs,
+      # ADR 20261209; Feature 1.1 TR-6 / SPK-3 / AUTH-BDD-0442) does NOT run here. A per-PR gate must
+      # verify only what THIS change declares; a full live-equality grant comparison instead reflects the
+      # whole mutable prod grant set (incl. out-of-band drift unrelated to the PR), so it would block
+      # feature PRs on pre-existing drift and depends on live prod state a PR does not own (against D-69:
+      # no live read in the per-PR path). Per this file's own model (above) and config-preflight's charter
+      # ("private-schema grants dropped"), out-of-band grant drift is swept DAILY by config-preflight.yml,
+      # which fails loud and pages Discord. The per-PR proof of AUTH-BDD-0442 is the executable BDD step
+      # (extract-only repo-derivation) + its smoke test.
 
   # ---------------------------------------------------------------------------
   # db-test — run the pgTAP suites in supabase/tests/ against a fresh local DB.
@@ -795,7 +843,20 @@ jobs:
   # ---------------------------------------------------------------------------
   e2e:
     needs: [detect-changes, setup, gate]
-    if: needs.detect-changes.outputs.e2e == 'true'
+    # A job whose `if` uses NO status-check function carries an implicit `success()` that
+    # GitHub evaluates over the TRANSITIVE needs graph — not just the direct needs. `gate`
+    # is an `if: always()` aggregator that deliberately SUCCEEDS while some of its ancestors
+    # (migration-smoke / db-schema-gate / deno-check) are SKIPPED on a front-end-only PR.
+    # The implicit `success()` on the old `if` saw those transitively-skipped ancestors and
+    # silently SKIPPED e2e even though detect-changes, setup and gate all succeeded — so the
+    # Playwright layer stopped gating front-end-only PRs (ADR 20261213-e2e-gate-transitive-skip).
+    # Using a status-check function (`always()`) breaks that implicit chain; we then gate
+    # explicitly on the real preconditions, so a genuinely FAILED setup/gate still blocks e2e.
+    if: >-
+      always()
+      && needs.detect-changes.outputs.e2e == 'true'
+      && needs.setup.result == 'success'
+      && needs.gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -930,6 +991,19 @@ jobs:
       # between runs (see the cache step). Steady-state = zero network fetches,
       # so an esm.sh / deno.land CDN blip can't fail the job.
       DENO_DIR: ${{ github.workspace }}/.deno-cache
+      # Isolate edge-function type-checking from the FRONTEND root package.json.
+      # `deno check` otherwise auto-discovers the root package.json (which has no
+      # `workspaces` field, so Deno treats the whole repo as one npm project) and
+      # resolves its ENTIRE dependency tree + `overrides` — even though edge functions
+      # import none of it (eslint, emotion, tar, …). That made a freshly security-pinned
+      # frontend dep (`tar@^8.1.4`, PR #540) red deno-check for ~24h via Deno's
+      # minimum-dependency-age policy, with zero relation to the code under test.
+      # Skipping package.json discovery makes the type-check resolve ONLY what each
+      # function actually imports — exactly what `supabase functions deploy` already does
+      # at deploy time. Min-dep-age STILL applies to the functions' real npm deps, so no
+      # supply-chain control is weakened. Guarded by
+      # src/test/regression/deno-functions-isolated.test.ts (a planted-removal reds it).
+      DENO_NO_PACKAGE_JSON: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1017,7 +1091,11 @@ jobs:
             supabase/functions/eo-contact-status/ \
             supabase/functions/auth-email-hook/confirmation-url.test.ts \
             supabase/functions/_shared/observability/braintrust.test.ts \
-            supabase/functions/_shared/dlp.test.ts
+            supabase/functions/_shared/dlp.test.ts \
+            supabase/functions/_shared/public-visibility.test.ts \
+            supabase/functions/_shared/public-feed-contract.test.ts \
+            supabase/functions/public-class-detail/lib.test.ts \
+            supabase/functions/auth-session/session.test.ts
 
   dependency-review:
     runs-on: ubuntu-latest
@@ -1030,7 +1108,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Dependency Review
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure

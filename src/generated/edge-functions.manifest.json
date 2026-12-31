@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-09T01:33:25.197Z",
+  "generated_at": "2026-12-13T15:33:05.860Z",
   "functions": [
     {
       "name": "admin-purge-auth-user",
@@ -41,6 +41,13 @@
       "verify_jwt": false,
       "kind": "cron",
       "critical": false,
+      "declared": true
+    },
+    {
+      "name": "auth-session",
+      "verify_jwt": false,
+      "kind": "auth",
+      "critical": true,
       "declared": true
     },
     {
@@ -527,9 +534,23 @@
       "declared": true
     },
     {
+      "name": "public-class-detail",
+      "verify_jwt": false,
+      "kind": "cron",
+      "critical": false,
+      "declared": true
+    },
+    {
       "name": "public-classes",
       "verify_jwt": false,
       "kind": "cron",
+      "critical": false,
+      "declared": true
+    },
+    {
+      "name": "public-courses",
+      "verify_jwt": false,
+      "kind": "public",
       "critical": false,
       "declared": true
     },
@@ -579,6 +600,13 @@
       "name": "reconcile-stuck-emails",
       "verify_jwt": false,
       "kind": "auth",
+      "critical": false,
+      "declared": true
+    },
+    {
+      "name": "record-auth-activity",
+      "verify_jwt": false,
+      "kind": "public",
       "critical": false,
       "declared": true
     },
