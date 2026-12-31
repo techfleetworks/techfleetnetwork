@@ -2,7 +2,7 @@
 // fails CI when a NEW migration is BACK-DATED (its `<version>` prefix is <= the highest migration
 // version already on the base branch). A back-dated migration makes `supabase db push` refuse it
 // ("Found local migration files to be inserted before the last migration on remote database"), so
-// the auto-applier (deploy-migrations.yml, ADR-0045) fails and the migration stalls unapplied —
+// the applier (apply-migrations-prod.yml, ADR 20261126) fails and the migration stalls unapplied —
 // exactly the PR #534 cohort-migrations failure. See docs/adr/20261211-close-migration-apply-gaps.md.
 //
 // The base version set is injected via MIGRATION_ORDER_BASE_FIXTURE (a JSON array of version
