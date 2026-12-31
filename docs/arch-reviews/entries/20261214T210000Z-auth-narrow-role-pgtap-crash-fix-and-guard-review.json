@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-14",
+  "ref": "feat/auth-rebuild-narrow-pg-role (vs origin/main)",
+  "scope": "Fix an ESCAPED defect from the prior review and ratchet it into a mechanical gate. PR #573's first CI db-test run FAILED: the pgTAP file auth_narrow_role_test.sql contained `GRANT auth_svc TO current_user;` (added as the confirm-review's 'Finding B' fix to force a SET ROLE). Granting a role to the session login role terminated the Postgres backend — the db-test cluster dropped into recovery mode and ALL 54 pgTAP suites failed ('No plan found' / 'database system is in recovery mode'). This change (a) removes the self-grant, restoring the proven sibling pattern (SET LOCAL ROLE alone; the runner is superuser), and (b) adds a blocking static guard so the self-grant pattern cannot reach CI again. Per judge-arch non-negotiable #11 (ratchet a greppable catch into a rule) and #5 (escaped-defect feedback loop).",
+  "files": [
+    "supabase/tests/auth_narrow_role_test.sql",
+    "scripts/ci/check-pgtap-no-role-self-grant.mjs",
+    "src/test/smoke/check-pgtap-no-role-self-grant.smoke.test.ts",
+    ".github/workflows/ci.yml",
+    "docs/adr/20261214-auth-rebuild-narrow-postgres-role.md"
+  ],
+  "matrix": {
+    "files": 4,
+    "questions": 4,
+    "cells": 16,
+    "findings": 3,
+    "note": "Fresh-context subagent reviewed the fix + the new guard + its smoke test + the ci.yml wiring (4 code/config files x 4 questions); the ADR is a doc (ledger correction, read for consistency). Verdict PASS. The 3 findings are all LOW residuals of the guard's static nature; 2 were closed in-change, 1 is a documented honest limit.",
+    "questions_detail": {
+      "boundary": "CLEARED. The fix lives in the test; the guard lives in scripts/ci alongside the other migration/DB guards; the CI step is in the static-guards (gate-verify) lane, ordered before db-test so it blocks pre-flight. Right places.",
+      "ownership": "CLEARED. No existing guard scans pgTAP SQL for role self-grants (no duplication). The guard is the single owner of this rule.",
+      "dependency": "CLEARED. Guard built on the shared runScanGuard harness (_guard.mjs) — no hand-rolled walk (passes check-ci-guard-integrity); smoke test execs the guard via a single unambiguous const (passes check-guard-has-test). Correct direction.",
+      "error-handling": "CLEARED. Fail-closed is owned by the harness (missing root -> exit 2; zero files -> exit 1; violation -> exit 1 with file:line). The fix's error path is the pgTAP throws_ok assertions, unchanged."
+    }
+  },
+  "grep_battery": [
+    "rg -iU 'GRANT[\\s\\S]{0,240}?\\bTO\\b\\s+\"?(CURRENT_USER|SESSION_USER|CURRENT_ROLE|postgres|supabase_admin)' supabase/tests -> 0 matches after the fix (the self-grant is gone; the reworded File-1 comment does not match). Confirms PSG-006 (real repo passes).",
+    "node scripts/ci/check-pgtap-no-role-self-grant.mjs -> '✓ OK — 54 files scanned, 0 violations'. node scripts/ci/check-guard-has-test.mjs -> 73 guards, all tested, 0 new untested. node scripts/ci/check-ci-guard-integrity.mjs -> clean."
+  ],
+  "findings": [
+    {
+      "question": "error-handling",
+      "severity": "low",
+      "file": "scripts/ci/check-pgtap-no-role-self-grant.mjs",
+      "summary": "Residual false-NEGATIVE: the guard matches the self-reference keywords and the named superuser login roles (postgres/supabase_admin); a role granted to some OTHER login role by literal name would still evade it.",
+      "evidence": "the SELF_GRANT alternation. The most realistic miss (GRANT ... TO postgres) was CLOSED by adding postgres/supabase_admin; quoted `TO \"current_user\"` closed by the optional-quote; the remaining residual is an arbitrary literal login-role name.",
+      "resolution": "PARTIALLY CLOSED + documented. Added postgres/supabase_admin + quote-tolerance; the arbitrary-literal-name residual is stated as an honest limit in the guard header (left to review). The ON-exclusion keeps privilege grants (GRANT SELECT ON t TO postgres) from false-flagging (PSG-004)."
+    },
+    {
+      "question": "error-handling",
+      "severity": "low",
+      "file": "supabase/tests/auth_narrow_role_test.sql",
+      "summary": "Self-false-positive risk: the fix's own comment contained the verbatim `GRANT ... TO current_user` phrase; if ever reflowed onto one line, the guard would flag its own source file.",
+      "evidence": "the comment at the SET ROLE block. It escaped only because a `-- ` comment-continuation sat between TO and current_user.",
+      "resolution": "FIXED. Reworded the comment to 'grant auth_svc membership to the session login role' — no verbatim GRANT…TO adjacency; guard re-run on real repo = 0 violations."
+    },
+    {
+      "question": "error-handling",
+      "severity": "low",
+      "file": "src/test/smoke/check-pgtap-no-role-self-grant.smoke.test.ts",
+      "summary": "Coverage gap: the smoke test did not pin the WITH ADMIN OPTION, multi-line GRANT/TO, or named-superuser variants the guard claims to catch, nor the ON-exclusion.",
+      "evidence": "original fixtures PSG-001..006.",
+      "resolution": "FIXED. Added PSG-003b (GRANT ... TO postgres WITH ADMIN OPTION; and multi-line GRANT\\n TO current_user — both must fail) and strengthened PSG-004 (GRANT SELECT ON t TO postgres + GRANT EXECUTE ON FUNCTION ... TO auth_svc must NOT flag — the ON-exclusion). 7/7 pass."
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture -> PASS. Migration smoke guards 51/51. check-guard-has-test / check-ci-guard-integrity clean. The new guard passes the real repo; its discriminating smoke test is 7/7 (a no-opped regex reddens PSG-002/003/003b).",
+  "other_gates": "pgTAP re-run (db-test) is the proof the crash is gone; pending on this PR's CI. db-schema-gate remains FAILING-as-designed until the owner applies the migration to prod (ADR-0036 apply-before-merge).",
+  "review_mode": "fresh-context subagent (general-purpose) over the 4 changed code/config files x 4 questions; read auth_sessions_test.sql (sibling precedent), _guard.mjs, check-guard-has-test.mjs, guard-fixture.ts. Verdict PASS. 3 LOW residuals; 2 closed in-change, 1 documented as an honest limit.",
+  "verdict": "PASS. The crash fix is correct (PROVEN by the sibling pattern + the removed line + the guard's 0-match re-run); the new guard is sound, fail-closed, non-duplicative, and pinned by a discriminating test. This is the escaped-defect ratchet: the exact pattern that reddened the whole db-test suite is now statically unmergeable. Honest limit: the guard closes this self-grant class, not every possible way a future pgTAP test could misbehave; and the behavioural pgTAP rows reach 'observed' only on the green db-test re-run."
+}

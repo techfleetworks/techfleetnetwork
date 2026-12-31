@@ -1,5 +1,7 @@
 # 20261211 — Close the remaining gaps in CI migration apply (ADR-0045 hardening)
 
+> **Update (2026-12-31) — superseded in part by [ADR 20261126](20261126-gated-prod-migration-apply.md).** The on-merge applier this ADR hardened, `deploy-migrations.yml` (ADR-0045), has since been **deleted**. Migrations now reach prod only through `apply-migrations-prod.yml` — a `workflow_dispatch`-only, reviewer-gated (`environment: production`) step run **before** merge — and the `repair` mode this ADR added was **ported into that workflow**. The CI **guards** this ADR introduced (back-dating order, grants-source remediation) remain live; their messages now point at `apply-migrations-prod.yml`. Read any passage below that describes `deploy-migrations.yml`, ADR-0045, or an on-merge/auto-apply flow as live as **historical context only**.
+
 - Status: Accepted
 - Date: 2026-12-11
 - Deciders: product owner (mdenner), engineering
