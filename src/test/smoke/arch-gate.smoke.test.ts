@@ -273,4 +273,49 @@ describe("arch-gate mechanical gate (smoke)", () => {
     });
     expect(runGate(r)).toBe(0);
   });
+
+  // ---- Discriminating coverage for the auth-aware-gateway rule (ADR 20261218) ----
+  // Proves "Auth-aware public gateway reads go through publicGatewayFetch" fires on the raw
+  // apikey-only fetch that caused the #505 applied-people-count regression, and stays quiet on
+  // the publicGatewayFetch form (which forwards the member token) and in the helper itself.
+
+  it("AG-020: a raw fetch to public-project-openings is flagged (the #505 regression)", () => {
+    const r = fixture({
+      config: REAL_CONFIG,
+      files: {
+        "src/pages/BadOpenings.tsx": `const res = await fetch(\`\${url}/functions/v1/public-project-openings\`, { headers: { apikey } });\n`,
+      },
+    });
+    expect(runGate(r)).toBe(1);
+  });
+
+  it("AG-021: a raw fetch to public-project-detail / public-class-detail is flagged too", () => {
+    const r = fixture({
+      config: REAL_CONFIG,
+      files: {
+        "src/services/bad-detail.ts": `const a = fetch(\`\${u}/functions/v1/public-project-detail?projectId=\${id}\`);\nconst b = fetch(\`\${u}/functions/v1/public-class-detail?slug=\${s}\`);\n`,
+      },
+    });
+    expect(runGate(r)).toBe(1);
+  });
+
+  it("AG-022: calling publicGatewayFetch with the gateway name is clean (the fix)", () => {
+    const r = fixture({
+      config: REAL_CONFIG,
+      files: {
+        "src/pages/GoodOpenings.tsx": `const res = await publicGatewayFetch("public-project-openings");\n`,
+      },
+    });
+    expect(runGate(r)).toBe(0);
+  });
+
+  it("AG-023: the publicGatewayFetch helper itself (which builds the URL) is excluded", () => {
+    const r = fixture({
+      config: REAL_CONFIG,
+      files: {
+        "src/lib/edge/publicGatewayFetch.ts": `return fetch(\`\${SUPABASE_URL}/functions/v1/\${functionPath}\`, { ...init, headers });\n`,
+      },
+    });
+    expect(runGate(r)).toBe(0);
+  });
 });
