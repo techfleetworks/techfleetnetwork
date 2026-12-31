@@ -12,6 +12,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { retryPostgrest } from "@/lib/data/transient-retry";
 import { NotFoundError } from "@/lib/errors/AppError";
+import { publicGatewayFetch } from "@/lib/edge/publicGatewayFetch";
 
 /* ── Types (owned here; UI imports these, never the reverse) ─────────────────── */
 
@@ -128,12 +129,13 @@ export async function getProjectForApplication(projectId: string): Promise<Proje
 export async function getProjectDetailPublic(
   projectId: string
 ): Promise<PublicProjectDetailResponse> {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-  const res = await fetch(
-    `${supabaseUrl}/functions/v1/public-project-detail?projectId=${encodeURIComponent(projectId)}`,
-    { headers: { apikey: anonKey, "Content-Type": "application/json" } }
+  // Via publicGatewayFetch so a signed-in member's bearer token is forwarded: the
+  // gateway gates `applicationCount` (the "Applications Submitted" figure) behind an
+  // "authenticated" caller and fail-safes to anon, so an apikey-only fetch silently
+  // shows members zero (the #505 regression class). Anon callers send no token and
+  // still get the public projection.
+  const res = await publicGatewayFetch(
+    `public-project-detail?projectId=${encodeURIComponent(projectId)}`
   );
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
