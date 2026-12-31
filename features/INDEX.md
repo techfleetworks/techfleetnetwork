@@ -47,44 +47,45 @@ no audience mapping fails `check-bdd-runner`):
 
 ## Features
 
-| Status     | Exec / Total | Domain               | Feature                                                                                       | Audiences                       |
-| ---------- | ------------ | -------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
-| partial    | 4 / 7        | auth-rebuild         | [activity-log](../src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature)    | anonymous, authenticated, admin |
-| executable | 3 / 3        | auth-rebuild         | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature)         | authenticated, admin            |
-| executable | 41 / 41      | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                   | anonymous, internal             |
-| pending    | 0 / 6        | auth-rebuild         | [data-access-bff](../src/features/auth-rebuild/data-access-bff.feature)                       | authenticated, admin            |
-| pending    | 0 / 9        | auth-rebuild         | [enumeration-resistance](../src/features/auth-rebuild/flows/enumeration-resistance.feature)   | anonymous, internal             |
-| executable | 21 / 21      | auth-rebuild         | [finish-joining](../src/features/auth-rebuild/flows/finish-joining.feature)                   | anonymous, admin                |
-| partial    | 35 / 45      | auth-rebuild         | [google-oauth](../src/features/auth-rebuild/flows/google-oauth.feature)                       | anonymous, authenticated, admin |
-| pending    | 0 / 10       | auth-rebuild         | [mfa-two-step](../src/features/auth-rebuild/flows/mfa-two-step.feature)                       | authenticated, admin            |
-| pending    | 0 / 8        | auth-rebuild         | [password-reset-complete](../src/features/auth-rebuild/flows/password-reset-complete.feature) | anonymous, authenticated, admin |
-| pending    | 0 / 8        | auth-rebuild         | [password-reset-request](../src/features/auth-rebuild/flows/password-reset-request.feature)   | anonymous                       |
-| partial    | 4 / 5        | auth-rebuild         | [reason-codes](../src/features/auth-rebuild/domain/reason-codes/reason-codes.feature)         | anonymous, authenticated, admin |
-| pending    | 0 / 6        | auth-rebuild         | [recovery-link](../src/features/auth-rebuild/flows/recovery-link.feature)                     | anonymous                       |
-| executable | 6 / 6        | auth-rebuild         | [service-skeleton](../src/features/auth-rebuild/service-skeleton.feature)                     | anonymous, authenticated, admin |
-| executable | 6 / 6        | auth-rebuild         | [session-binding](../src/features/auth-rebuild/session-binding.feature)                       | authenticated, admin            |
-| pending    | 0 / 11       | auth-rebuild         | [session-lifecycle](../src/features/auth-rebuild/flows/session-lifecycle.feature)             | authenticated, admin            |
-| partial    | 10 / 12      | auth-rebuild         | [settings-as-code](../src/features/auth-rebuild/settings-as-code.feature)                     | authenticated, admin            |
-| pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                 | anonymous, admin                |
-| pending    | 0 / 8        | auth-rebuild         | [sign-out](../src/features/auth-rebuild/flows/sign-out.feature)                               | authenticated, admin            |
-| partial    | 38 / 44      | auth-rebuild         | [sign-up](../src/features/auth-rebuild/flows/sign-up.feature)                                 | anonymous, admin                |
-| pending    | 0 / 9        | classes              | [cohort-publish-registration](../src/features/classes/cohort-publish-registration.feature)    | authenticated, admin            |
-| pending    | 0 / 3        | _shared              | [announcement-reach](../supabase/functions/_shared/email/announcement-reach.feature)          | admin, internal                 |
-| pending    | 0 / 9        | _shared              | [figma-extract](../supabase/functions/_shared/figma-extract.feature)                          | authenticated, partner          |
-| executable | 5 / 5        | _shared              | [html-to-text](../supabase/functions/_shared/html-to-text.feature)                            | authenticated, internal         |
-| partial    | 3 / 4        | _shared              | [prompt-injection](../supabase/functions/_shared/prompt-injection.feature)                    | authenticated, internal         |
-| pending    | 0 / 3        | _shared              | [session-revocation](../supabase/functions/_shared/session-revocation.feature)                | authenticated, admin            |
-| pending    | 0 / 16       | discord-interactions | [fleety-2.1-discord](../supabase/functions/discord-interactions/fleety-2.1-discord.feature)   | authenticated, partner          |
-| pending    | 0 / 12       | fleety-extract       | [fleety-2.2-f-uploads](../supabase/functions/fleety-extract/fleety-2.2-f-uploads.feature)     | authenticated                   |
-| pending    | 0 / 5        | handoff-download     | [handoff-download](../supabase/functions/handoff-download/handoff-download.feature)           | authenticated                   |
-| pending    | 0 / 14       | handoff-produce      | [handoff-produce](../supabase/functions/handoff-produce/handoff-produce.feature)              | authenticated                   |
-| pending    | 0 / 12       | handoff-submit       | [handoff-submit](../supabase/functions/handoff-submit/handoff-submit.feature)                 | authenticated                   |
-| pending    | 0 / 16       | public-class-detail  | [public-class-detail](../supabase/functions/public-class-detail/public-class-detail.feature)  | anonymous, admin, authenticated |
-| pending    | 0 / 8        | public-courses       | [public-courses](../supabase/functions/public-courses/public-courses.feature)                 | anonymous, authenticated        |
-| pending    | 0 / 10       | resend-webhook       | [resend-webhook](../supabase/functions/resend-webhook/resend-webhook.feature)                 | api-consumer, internal          |
-| pending    | 0 / 13       | techfleet-chat       | [fleety-modes](../supabase/functions/techfleet-chat/fleety-modes.feature)                     | authenticated                   |
+| Status     | Exec / Total | Domain               | Feature                                                                                              | Audiences                       |
+| ---------- | ------------ | -------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------- |
+| partial    | 4 / 7        | auth-rebuild         | [activity-log](../src/features/auth-rebuild/domain/activity-log/auth-activity-log.feature)           | anonymous, authenticated, admin |
+| executable | 3 / 3        | auth-rebuild         | [auth-settings-registry](../src/features/auth-rebuild/auth-settings-registry.feature)                | authenticated, admin            |
+| executable | 41 / 41      | auth-rebuild         | [confirm-signup](../src/features/auth-rebuild/flows/confirm-signup.feature)                          | anonymous, internal             |
+| pending    | 0 / 6        | auth-rebuild         | [data-access-bff](../src/features/auth-rebuild/data-access-bff.feature)                              | authenticated, admin            |
+| pending    | 0 / 9        | auth-rebuild         | [enumeration-resistance](../src/features/auth-rebuild/flows/enumeration-resistance.feature)          | anonymous, internal             |
+| executable | 21 / 21      | auth-rebuild         | [finish-joining](../src/features/auth-rebuild/flows/finish-joining.feature)                          | anonymous, admin                |
+| partial    | 35 / 45      | auth-rebuild         | [google-oauth](../src/features/auth-rebuild/flows/google-oauth.feature)                              | anonymous, authenticated, admin |
+| pending    | 0 / 10       | auth-rebuild         | [mfa-two-step](../src/features/auth-rebuild/flows/mfa-two-step.feature)                              | authenticated, admin            |
+| pending    | 0 / 8        | auth-rebuild         | [password-reset-complete](../src/features/auth-rebuild/flows/password-reset-complete.feature)        | anonymous, authenticated, admin |
+| pending    | 0 / 8        | auth-rebuild         | [password-reset-request](../src/features/auth-rebuild/flows/password-reset-request.feature)          | anonymous                       |
+| partial    | 4 / 5        | auth-rebuild         | [reason-codes](../src/features/auth-rebuild/domain/reason-codes/reason-codes.feature)                | anonymous, authenticated, admin |
+| pending    | 0 / 6        | auth-rebuild         | [recovery-link](../src/features/auth-rebuild/flows/recovery-link.feature)                            | anonymous                       |
+| executable | 6 / 6        | auth-rebuild         | [service-skeleton](../src/features/auth-rebuild/service-skeleton.feature)                            | anonymous, authenticated, admin |
+| executable | 6 / 6        | auth-rebuild         | [session-binding](../src/features/auth-rebuild/session-binding.feature)                              | authenticated, admin            |
+| pending    | 0 / 11       | auth-rebuild         | [session-lifecycle](../src/features/auth-rebuild/flows/session-lifecycle.feature)                    | authenticated, admin            |
+| partial    | 10 / 12      | auth-rebuild         | [settings-as-code](../src/features/auth-rebuild/settings-as-code.feature)                            | authenticated, admin            |
+| pending    | 0 / 10       | auth-rebuild         | [sign-in](../src/features/auth-rebuild/flows/sign-in.feature)                                        | anonymous, admin                |
+| pending    | 0 / 8        | auth-rebuild         | [sign-out](../src/features/auth-rebuild/flows/sign-out.feature)                                      | authenticated, admin            |
+| partial    | 38 / 44      | auth-rebuild         | [sign-up](../src/features/auth-rebuild/flows/sign-up.feature)                                        | anonymous, admin                |
+| pending    | 0 / 9        | classes              | [cohort-publish-registration](../src/features/classes/cohort-publish-registration.feature)           | authenticated, admin            |
+| pending    | 0 / 3        | _shared              | [announcement-reach](../supabase/functions/_shared/email/announcement-reach.feature)                 | admin, internal                 |
+| pending    | 0 / 3        | _shared              | [announcement-batch-enqueue](../supabase/functions/_shared/email/announcement-batch-enqueue.feature) | admin, internal                 |
+| pending    | 0 / 9        | _shared              | [figma-extract](../supabase/functions/_shared/figma-extract.feature)                                 | authenticated, partner          |
+| executable | 5 / 5        | _shared              | [html-to-text](../supabase/functions/_shared/html-to-text.feature)                                   | authenticated, internal         |
+| partial    | 3 / 4        | _shared              | [prompt-injection](../supabase/functions/_shared/prompt-injection.feature)                           | authenticated, internal         |
+| pending    | 0 / 3        | _shared              | [session-revocation](../supabase/functions/_shared/session-revocation.feature)                       | authenticated, admin            |
+| pending    | 0 / 16       | discord-interactions | [fleety-2.1-discord](../supabase/functions/discord-interactions/fleety-2.1-discord.feature)          | authenticated, partner          |
+| pending    | 0 / 12       | fleety-extract       | [fleety-2.2-f-uploads](../supabase/functions/fleety-extract/fleety-2.2-f-uploads.feature)            | authenticated                   |
+| pending    | 0 / 5        | handoff-download     | [handoff-download](../supabase/functions/handoff-download/handoff-download.feature)                  | authenticated                   |
+| pending    | 0 / 14       | handoff-produce      | [handoff-produce](../supabase/functions/handoff-produce/handoff-produce.feature)                     | authenticated                   |
+| pending    | 0 / 12       | handoff-submit       | [handoff-submit](../supabase/functions/handoff-submit/handoff-submit.feature)                        | authenticated                   |
+| pending    | 0 / 16       | public-class-detail  | [public-class-detail](../supabase/functions/public-class-detail/public-class-detail.feature)         | anonymous, admin, authenticated |
+| pending    | 0 / 8        | public-courses       | [public-courses](../supabase/functions/public-courses/public-courses.feature)                        | anonymous, authenticated        |
+| pending    | 0 / 10       | resend-webhook       | [resend-webhook](../supabase/functions/resend-webhook/resend-webhook.feature)                        | api-consumer, internal          |
+| pending    | 0 / 13       | techfleet-chat       | [fleety-modes](../supabase/functions/techfleet-chat/fleety-modes.feature)                            | authenticated                   |
 
-**Totals: 34 features, 404 scenario definitions — 176 executable, 228 pending.**
+**Totals: 35 features, 408 scenario definitions — 176 executable, 232 pending.**
 
 > The 11 `auth-rebuild/flows/*` features are committed `@pending` specs authored from the Auth
 > Refactor Decision Record (D-1..D-80) + the D-72 value registry

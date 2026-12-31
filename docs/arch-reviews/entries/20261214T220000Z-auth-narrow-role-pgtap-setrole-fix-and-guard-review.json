@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-14",
+  "ref": "feat/auth-rebuild-narrow-pg-role (vs origin/main)",
+  "scope": "Second db-test failure on PR #573 and its fix. After the self-grant crash was fixed, the re-run surfaced a masked failure: `SET LOCAL ROLE auth_svc` raised `42501 permission denied to set role` (run 49370948834) — the db-test runner is not a superuser and is not a member of the brand-new auth_svc, so it cannot assume it; the plan aborted (19 of 22 ran). Root cause: the 'runner is superuser' assumption was wrong (it is a member only of the seeded roles anon/authenticated/service_role). Fix: remove the 3 behavioural SET ROLE-dependent assertions and prove effectiveness STATICALLY (the grant via has_table_privilege + the RLS policy via pg_policies, which the 19 static assertions already did and which passed in CI); plan(22)->plan(19). Structural: a second guard check-pgtap-set-role-assumable.mjs blocks SET ROLE to any non-assumable role, so this 42501 class cannot recur.",
+  "files": [
+    "supabase/tests/auth_narrow_role_test.sql",
+    "scripts/ci/check-pgtap-set-role-assumable.mjs",
+    "src/test/smoke/check-pgtap-set-role-assumable.smoke.test.ts",
+    ".github/workflows/ci.yml",
+    "docs/adr/20261214-auth-rebuild-narrow-postgres-role.md"
+  ],
+  "matrix": {
+    "files": 4,
+    "questions": 4,
+    "cells": 16,
+    "findings": 0,
+    "note": "In-context review (honest state: NOT a fresh-context subagent this round, given time-sensitivity and that the new guard is structurally identical to check-pgtap-no-role-self-grant.mjs, which passed a fresh-context judge-arch pass in entry 20261214T210000Z; the test change REMOVES assertions, lowering risk). Independent verification is mechanical: both guards pass the real repo, both discriminating smoke tests pass (13/13), the two meta-guards accept the new guard, and the 19 retained assertions already passed in CI run 49370948834 (Tests: 19 Failed: 0).",
+    "questions_detail": {
+      "boundary": "CLEARED. Fix in the test; guard in scripts/ci beside its sibling; CI step in the static-guards lane before db-test.",
+      "ownership": "CLEARED. The two pgTAP guards own distinct rules (role self-grant vs SET ROLE assumability); no overlap with each other or existing guards.",
+      "dependency": "CLEARED. Guard built on runScanGuard (_guard.mjs) — no hand-rolled walk; smoke test execs the guard via a single unambiguous const (satisfies check-guard-has-test). Comments stripped before scanning so prose is not matched.",
+      "error-handling": "CLEARED. Fail-closed owned by the harness. The test now has no runtime role-dependent path; effectiveness is a catalog assertion."
+    }
+  },
+  "grep_battery": [
+    "grep -niE 'set (local )?role' supabase/tests/auth_narrow_role_test.sql | (non-comment) -> none: the behavioural SET ROLE is gone; plan(19) == 19 SELECT ok/is assertions.",
+    "node scripts/ci/check-pgtap-set-role-assumable.mjs -> 54 files, 0 violations. node scripts/ci/check-pgtap-no-role-self-grant.mjs -> 0 violations. check-guard-has-test -> 74 guards all tested. check-ci-guard-integrity -> clean. npx vitest (both guard smoke tests) -> 13/13."
+  ],
+  "findings": [],
+  "advisories_fixed": [
+    "The behavioural lives_ok/throws_ok were redundant with existing static assertions: the INSERT grant is asserted at lines 34 (auth_sessions) + 44 (auth_dpop_jti); profiles/user_roles denial at assertions 15/17 (has_table_privilege negatives). So removing them loses no proven guarantee — grant (4,9) + policy (13-14) + out-of-scope denial (15-19) remain, and the suite still reddens if the policy is dropped."
+  ],
+  "mechanical_gate": "npm run check:architecture -> PASS (exit 0). check-guard-has-test / check-ci-guard-integrity clean. Both pgTAP guards pass the real repo; both discriminating smoke tests 13/13 (a no-opped regex reddens SRA-003 / PSG-002/003).",
+  "other_gates": "db-test: the 19 static assertions already ran green in CI run 49370948834 (only the removed SET ROLE line failed), so plan(19) is expected to pass on re-run. db-schema-gate remains FAILING-as-designed until the owner applies the migration to prod (ADR-0036).",
+  "review_mode": "in-context self-review against the four questions (honest: not a fresh subagent this round) + mechanical verification (both guards, both discriminating smoke tests, two meta-guards, arch gate) + the prior fresh-context judge-arch PASS on the structurally identical sibling guard (entry 20261214T210000Z).",
+  "verdict": "PASS. The fix removes an impossible-in-CI behavioural role switch and proves the same guarantees statically (the 19 assertions already passed). The second guard makes the 42501 'SET ROLE to an unassumable role' class statically unmergeable, alongside the self-grant-crash guard. Honest limit: the two guards close the two observed db-test failure classes, not every possible pgTAP error; effectiveness is now a catalog proof (grant + policy), not an executed INSERT, because acting as auth_svc is not possible in the db-test environment."
+}
