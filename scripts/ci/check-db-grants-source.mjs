@@ -524,9 +524,9 @@ async function main() {
   }
   console.error(
     `\nApply the missing/ lockdown migration(s) to prod via the migration workflow (GitHub → Actions → ` +
-      `"Deploy migrations" → Run workflow → mode: push), NOT the SQL Editor — the SQL Editor bypasses the ` +
+      `"Apply migrations to prod" → Run workflow → mode: push), NOT the SQL Editor — the SQL Editor bypasses the ` +
       `supabase_migrations ledger and desyncs it (ADR 20261211). Or record a reviewed exception in ` +
-      `${SIDECAR_PATH}. See ADR 20261209 / SPK-3 and ADR-0045.`
+      `${SIDECAR_PATH}. See ADR 20261209 / SPK-3 and ADR 20261126.`
   );
   process.exitCode = 1;
 }

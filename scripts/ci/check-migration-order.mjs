@@ -7,8 +7,8 @@
  *
  * WHY THIS EXISTS
  * ---------------
- * The migration auto-applier (`deploy-migrations.yml`, ADR-0045) runs `supabase db push`
- * to prod on merge to main. `db push` REFUSES to insert a migration whose version is
+ * The migration applier (`apply-migrations-prod.yml`, ADR 20261126) runs `supabase db push`
+ * to prod. `db push` REFUSES to insert a migration whose version is
  * earlier than the ledger head — it prints "Found local migration files to be inserted
  * before the last migration on remote database" and exits non-zero (it will only apply an
  * out-of-order migration with an explicit `--include-all`, which we deliberately do not use
@@ -145,7 +145,7 @@ if (offenders.length) {
     console.error(`  - ${file}  (version ${v} <= base max ${maxBase})`);
   }
   console.error(
-    `\nWhy this breaks: the auto-applier (deploy-migrations.yml, ADR-0045) runs 'supabase db push', which ` +
+    `\nWhy this breaks: the applier (apply-migrations-prod.yml, ADR 20261126) runs 'supabase db push', which ` +
       `refuses a migration earlier than the ledger head ("Found local migration files to be inserted before ` +
       `the last migration on remote database"), so the migration stalls committed-but-unapplied.\n` +
       `Fix: rename each back-dated file to a version GREATER than ${maxBase} (re-timestamp above the current ` +
