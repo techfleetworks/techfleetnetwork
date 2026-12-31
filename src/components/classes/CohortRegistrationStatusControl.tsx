@@ -42,8 +42,9 @@ export function CohortRegistrationStatusControl({
   cohortEndDate: string | null | undefined;
 }) {
   const mutation = useSetCohortRegistrationStatus(classId);
-  // Open states (Register Now / Live) are only valid on a published, not-ended cohort — the same
-  // rule the DB enforces. Disable them up front so an admin isn't bounced by the RPC error.
+  // Open states (Register Now / Live) are only valid on an active (not archived/cancelled), not-ended
+  // cohort — the same rule the DB enforces (publish status is NOT a gate, ADR 20261214). Disable them
+  // up front so an admin isn't bounced by the RPC error.
   const canOpen = canOpenRegistration(cohortStatus, cohortEndDate);
 
   return (
@@ -88,10 +89,14 @@ export function CohortRegistrationStatusControl({
               key={s.value}
               value={s.value}
               disabled={blockedOpen}
-              title={blockedOpen ? "Publish the cohort (with a future end date) before opening registration" : undefined}
+              title={
+                blockedOpen
+                  ? "This cohort has ended or is no longer active — registration can't be opened"
+                  : undefined
+              }
             >
               {s.label}
-              {blockedOpen ? " — publish first" : ""}
+              {blockedOpen ? " — ended" : ""}
             </SelectItem>
           );
         })}

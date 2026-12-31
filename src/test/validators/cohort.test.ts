@@ -87,27 +87,31 @@ describe("COHORT_REGISTRATION_STATUSES", () => {
   });
 });
 
-describe("canOpenRegistration — mirrors the DB write guard (20261125150000)", () => {
+describe("canOpenRegistration — mirrors the DB write guard (20261214120000/120100)", () => {
   const FUTURE = "2099-01-01";
   const PAST = "2000-01-01";
 
-  it("allows opening only a published cohort with a future (or today) end date", () => {
-    expect(canOpenRegistration("published", FUTURE)).toBe(true);
+  it("allows opening any non-terminal cohort with a future (or today) end date", () => {
+    // publish status no longer gates it (ADR 20261214) — draft/pending_review/published all open.
+    for (const s of ["draft", "pending_review", "published"]) {
+      expect(canOpenRegistration(s, FUTURE)).toBe(true);
+    }
     // today itself still counts as open (>= current_date)
     expect(canOpenRegistration("published", new Date().toISOString().slice(0, 10))).toBe(true);
+    // a null/unknown (non-terminal) status with a future date is openable too.
+    expect(canOpenRegistration(null, FUTURE)).toBe(true);
   });
 
-  it("rejects opening a non-published cohort (the false-negative the invariant closes)", () => {
-    for (const s of ["draft", "pending_review", "archived", "cancelled"]) {
-      expect(canOpenRegistration(s, FUTURE)).toBe(false);
-    }
+  it("rejects opening a terminal cohort (archived/cancelled), even future-dated", () => {
+    expect(canOpenRegistration("archived", FUTURE)).toBe(false);
+    expect(canOpenRegistration("cancelled", FUTURE)).toBe(false);
   });
 
-  it("rejects opening a published cohort whose end date has passed, or is missing", () => {
+  it("rejects opening a cohort whose end date has passed, or is missing", () => {
     expect(canOpenRegistration("published", PAST)).toBe(false);
+    expect(canOpenRegistration("draft", PAST)).toBe(false);
     expect(canOpenRegistration("published", null)).toBe(false);
     expect(canOpenRegistration("published", undefined)).toBe(false);
-    expect(canOpenRegistration(null, FUTURE)).toBe(false);
   });
 
   it("isRegistrationOpenStatus flags exactly the open states", () => {

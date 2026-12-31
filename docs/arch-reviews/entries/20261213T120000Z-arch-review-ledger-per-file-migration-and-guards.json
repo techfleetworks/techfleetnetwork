@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-13",
+  "ref": "infra/arch-review-per-file (vs origin/main)",
+  "scope": "Arch-review ledger migration to one-file-per-entry + forbid shared-append SHAPE guard (ADR 20261213). Acute fix for the PR #562 cascade. CI/dev-infra only; no product code, schema, or auth logic.",
+  "files": [
+    "scripts/ci/_arch-review-entries.mjs",
+    "scripts/ci/check-arch-review-log.mjs",
+    "src/test/smoke/check-arch-review-log.smoke.test.ts",
+    ".github/workflows/ci.yml",
+    "docs/arch-reviews/README.md",
+    "docs/adr/20261213-arch-review-log-per-file.md",
+    "docs/arch-reviews/log.jsonl (deleted)",
+    "docs/arch-reviews/entries/ (15 entries migrated byte-faithfully)"
+  ],
+  "matrix": {
+    "cells": "8 files x 4 questions",
+    "boundary": "cleared — guard lives in the gate layer (scripts/ci); shared parse/validate in a _helper; the ledger is docs. No business logic in handlers/UI; no app code (arch-gate scanned the changed src test file, 0 violations).",
+    "ownership": "cleared — the ledger now has ONE owner-form: the entries/ directory. The shared-append shape (*.jsonl/*.ndjson) is retired and forbidden under docs/arch-reviews/, so there is no second write path.",
+    "dependency": "cleared — the guard + helper import only node built-ins (fs/path). No request/response/session/react/DOM. The .ts smoke test imports only vitest + the shared guard-fixture.",
+    "error-handling": "cleared — fail CLOSED: forbid-guard exits 1 on a reappearing shared-append file / malformed entry, and 2 on an unreadable/misnamed/implausibly-stamped ledger; readEntries throws named errors. No swallowed errors (check-ci-guard-integrity clean)."
+  },
+  "grep_battery": [
+    "git grep -n log.jsonl -> only doc mentions + a stale .md footer; NO in-repo script read it (the wired arch-review gate is the LLM advisory action, ADR-0025).",
+    "migration round-trip vs origin/main:docs/arch-reviews/log.jsonl: JSON.parse deepEqual for all 15 entries -> pass; name-sort === log order asserted (monotonic clamp handles the entry 5/6 date inversion).",
+    "node scripts/ci/emit-guard-matrix.mjs / check-guards-wired.mjs -> the new guard classified bespoke + wired in gate-verify.",
+    "node scripts/ci/verify-guard-test-discrimination.mjs -> the new guard test FAILS when its guard is a no-op (red-on-revert)."
+  ],
+  "findings": [
+    {
+      "id": "JA-1",
+      "question": "error-handling",
+      "severity": "med",
+      "file": "scripts/ci/check-arch-review-coverage.mjs (removed)",
+      "note": "Fresh-context judge-arch (sonnet) found the advisory coverage gate used a loose substring change->entry match that could false-green (e.g. --change \"a\" matched an unrelated entry), and it never ran on a real PR (only --selftest), i.e. speculative/over-engineered vs ADR-0025.",
+      "verdict": "RESOLVED — dropped the coverage gate entirely (script + CI step + test + helper matcher). The acute fix mirrors check-adr-number-collision (migration + forbid-guard, no coverage gate). Resolves JA findings F1/F2/F3/F6."
+    },
+    {
+      "id": "JA-2",
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "scripts/ci/check-arch-review-log.mjs",
+      "note": "judge-arch F5: the forbid was exact-path-only (a renamed log.ndjson would pass); F4: ENTRY_NAME accepted an implausible stamp (99999999T999999Z).",
+      "verdict": "FIXED — forbid now matches the shared-append SHAPE (*.jsonl/*.ndjson) anywhere under docs/arch-reviews/ (test LOG-002b); readEntries validates the stamp is a real UTC instant (test LOG-004b)."
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture -> PASS, 0 violations, exit 0.",
+  "other_gates": "typecheck 3 projects 0 errors; eslint on changed files exit 0; check-no-bom OK; emit-guard-matrix/check-guards-wired/check-ci-guard-integrity/check-guard-has-test all exit 0; verify-guard-test-discrimination red-on-revert for the new guard; smoke suite check-arch-review-log 8/8 incl. the red cases.",
+  "review_mode": "fresh-context judge-arch subagent (sonnet) over the full diff, findings resolved; dogfoods the new per-file entry format.",
+  "verdict": "PASS (judge-arch findings resolved: coverage gate removed; forbid-guard hardened)"
+}

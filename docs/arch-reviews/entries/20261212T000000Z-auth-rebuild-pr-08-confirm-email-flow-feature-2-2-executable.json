@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-12",
+  "ref": "feat/auth-rebuild-confirm (vs origin/main c75ac11b1)",
+  "scope": "Auth rebuild PR 08 -- confirm-email flow (Feature 2.2): executable BDD (40/41 scenarios) + pure confirm decider + settings fields, contract-first, additive and inert behind auth_confirm (default OFF). No edge fn / migration / React wiring (deferred per ADR 20261212 to a realization slice).",
+  "files": [
+    "src/features/auth-rebuild/domain/confirm/confirm-code.ts",
+    "src/features/auth-rebuild/domain/confirm/confirm-messages.ts",
+    "src/features/auth-rebuild/domain/confirm/__tests__/confirm-code.test.ts",
+    "src/features/auth-rebuild/domain/settings/auth-settings.schema.ts",
+    "src/features/auth-rebuild/domain/settings/auth-settings.registry.ts",
+    "src/features/auth-rebuild/flows/confirm-signup.feature",
+    "features/step_definitions/auth-confirm.steps.ts",
+    "features/INDEX.md",
+    "features/bdd-index.json",
+    "features/auth-rebuild/requirement-map.json",
+    "features/auth-rebuild/requirements-snapshot.json",
+    "docs/adr/20261212-auth-rebuild-confirm.md"
+  ],
+  "matrix": {
+    "files": 6,
+    "questions": 4,
+    "cells": 24,
+    "findings": 0,
+    "questions_detail": {
+      "boundary": "cleared -- all confirm decision logic (submit/resend deciders, input classification) lives in domain/confirm as pure value-returning fns; step defs are test glue holding no business rule; settings live in domain/settings. Nothing in a handler/UI.",
+      "ownership": "cleared -- decider owns the submit/resend decision + nextState; confirm-messages MAPS onto the existing closed 19-code reason-code list (email_not_confirmed/rate_limited/account_locked/service_unavailable all pre-exist) and grows nothing; settings registry is the single home for the new code.* values + derived CONFIRM_*_MS (guard check-auth-rebuild-settings-single-source green).",
+      "dependency": "cleared -- grep battery clean: zero request/response/session/cookie/http/window/document/fetch/React/supabase in domain/confirm or the step file; decider imports only settings registry + message types; Date.now() ABSENT (now is an injected parameter).",
+      "error-handling": "cleared -- every decider path returns a typed Result-shaped decision (no throw across a boundary, no swallow->null/false, no empty catch); canonicalConfirmEvent throws loudly on an undeclared synonym (fail-closed report); step-def ?? are test-world defaults, not prod swallowing."
+    }
+  },
+  "grep_battery": [
+    "rg -i (request|response|session|cookie|req.|res.|window|document|localStorage|fetch|axios) src/features/auth-rebuild/domain/confirm -> only the WORD request/wait-window in comments/test names; zero HTTP/DOM symbols",
+    "rg (from .react|supabase|createClient) src/features/auth-rebuild/domain/confirm -> NO MATCHES (no React, no Supabase client constructed)",
+    "rg (empty-catch|.catch(()=>|return null|false) domain/confirm + auth-confirm.steps.ts -> NO MATCHES",
+    "rg (*1000|Ms|setTimeout|Date.now()) domain/confirm -> only CONFIRM_*_MS injected defaults + one /1000 ms->sec display conversion; Date.now() ABSENT",
+    "rg domain/confirm src --glob !auth-rebuild -> NO PRODUCTION IMPORTS (only importer is the Cucumber step file)",
+    "node scripts/ci/check-auth-rebuild-settings-single-source.mjs -> OK 28 files 0 violations exit 0",
+    "node scripts/ci/check-auth-rebuild-reason-codes-single-source.mjs -> OK 28 files 0 violations exit 0"
+  ],
+  "findings": [],
+  "nits_cleared": [
+    {
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "auth-settings.registry.ts",
+      "note": "CONFIRM_LOCKOUT_MS exported but currently unused -- pinned config for the deferred D-25 lockout slice",
+      "verdict": "KEEP -- a decided value pinned as config-as-code (honest encoding of a surfaced-but-deferred decision), not invented behaviour; revisit if the hardening slice does not land"
+    },
+    {
+      "question": "ownership",
+      "severity": "low",
+      "file": "auth-settings.registry.ts",
+      "note": "D-72 homes code_try_limit/resend_wait_seconds in the unbuilt Feature 1.11 limits registry, not code.*",
+      "verdict": "does-not-matter-now -- recorded in ADR as a deviation-with-reason + move-when-1.11-lands plan; documented, not silent"
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture -> PASS, scanned 7 changed files, 0 violations, exit 0",
+  "other_gates": "typecheck (tsc --noEmit) exit 0; eslint changed .ts exit 0; vitest src/features/auth-rebuild 141/141 across 14 files; cucumber bdd run 106 scenarios/429 steps pass incl 40 executable confirm scenarios; check-bdd-runner exit 0 (auth surface live); check-auth-requirement-traceability exit 0 (87 scenarios/4 tickets, snapshot matches)",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch",
+  "pending": "AUTH-BDD-0083 stays @pending:D-25 (open stranger-lockout sub-question -- surfaced not invented). lifetimeMinutes=60 vs canonical D-72 code_lifetime=10 flagged in ADR as a settings-owner question; PR does not change the merged value.",
+  "verdict": "PASS (0 findings; 2 low nits cleared-with-reason; 24/24 code cells observed clean)"
+}

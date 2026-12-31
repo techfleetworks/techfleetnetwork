@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-13",
+  "ref": "fix/e2e-focusable-display-none-false-positive (vs origin/main 08ba5c43f)",
+  "scope": "Test infrastructure only (no app/UI/CSS/schema). Narrow the e2e focusable-visibility a11y assertion so display:none is NOT a defect (it is out of the tab order AND the a11y tree -- shadcn SidebarTrigger lg:hidden on the Index route failed the scan at >=1024px since #509). Extract a pure exported predicate isHiddenFocusableViolation; expectFocusableControlsAreVisible gathers raw DOM facts in the closure and classifies in Node; visibility:hidden and zero-size-while-displayed still flagged. New truth-table + browser-fixture tests.",
+  "files": [
+    "e2e/helpers/runtime-stability.ts",
+    "e2e/helpers/runtime-stability.e2e.ts",
+    "docs/adr/20261213-a11y-focusable-visibility-ignores-display-none.md",
+    "docs/arch-reviews/2026-12-13-e2e-focusable-display-none-false-positive.md"
+  ],
+  "matrix": {
+    "files": 2,
+    "questions": 4,
+    "cells": 8,
+    "findings": 1,
+    "note": "2 code files x 4 questions. 7 cells cleared with re-runnable evidence (1 n/a: test-file data-ownership); 1 LOW boundary/semantics finding (F1) RESOLVED by documenting a pre-existing, unexercised limitation.",
+    "questions_detail": {
+      "boundary": "cleared -- display:none rule lives once in exported pure isHiddenFocusableViolation; browser closure gathers raw facts only, Node classifies; grep -rn 'isHiddenFocusableViolation|expectFocusableControlsAreVisible' e2e -> one definition + one production call site (responsive-stability.e2e.ts:102); no duplicate source of truth. F1 (LOW): own-display-only, ancestor display:none still reported via zero-size branch -- pre-existing (old code flagged same element via zero rect, no regression), no scanned route exercises it, documented in doc-comment + ADR.",
+      "ownership": "cleared -- helper read-only, writes nothing; FocusableVisibilityFacts single shape shared by closure output + predicate; test setContent fixtures per-test isolated (n/a for test file).",
+      "dependency": "cleared -- helper imports only Playwright Page/expect; DOM/window access inside page.evaluate callback (legitimate layer); predicate pure; test imports only helper public exports.",
+      "error-handling": "cleared -- no catch added; failed evaluate propagates; final expect(...).toHaveLength(0) still reports; test runHelper try/catch is a legit harness pattern (recover thrown assertion into asserted value) and failure-expecting tests also assert error.message contains the offending id so an unrelated crash cannot satisfy them."
+    }
+  },
+  "grep_battery": [
+    "git diff origin/main -- e2e/helpers/runtime-stability.ts e2e/helpers/runtime-stability.e2e.ts -> only the two test files",
+    "grep -rn 'isHiddenFocusableViolation|expectFocusableControlsAreVisible' e2e -> one predicate def, one helper def, one production call site + the new test",
+    "grep -rn runtime-stability src -> NO MATCHES (e2e-only helper, not in the Vitest/src surface)",
+    "dependency grep (request|response|session|cookie|fetch|supabase) in the helper logic -> only inside page.evaluate (expected for e2e), predicate pure"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "question": "boundary",
+      "severity": "low",
+      "file": "e2e/helpers/runtime-stability.ts",
+      "note": "display is not inherited, so a focusable control inside a display:none ANCESTOR computes a non-none display with a 0x0 rect and is still reported via the zero-size branch.",
+      "resolution": "DOCUMENTED -- pre-existing (old assertion flagged the same element via its zero rect; no regression), no scanned route exercises it; fuller Element.checkVisibility fix is a cross-engine change out of this minimal scope. Recorded in the predicate doc-comment and ADR Consequences."
+    }
+  ],
+  "nits_cleared": [
+    {
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "e2e/helpers/runtime-stability.ts",
+      "note": "predicate extraction",
+      "verdict": "cleared -- minimum needed to make the rule testable in Node; single caller; no interface/factory; six truth-table rows + four browser tests are proportionate"
+    }
+  ],
+  "mechanical_gate": "npm run check:architecture (arch-gate --changed) -> PASS, 0 violations, exit 0",
+  "other_gates": "eslint both changed files exit 0; npm run typecheck (project tsc) exit 0; npm run test (Vitest) n/a -- vitest.config.ts excludes e2e/** and no src file imports the helper; red->green->discrimination proven on chromium-desktop (fixture 2-fail->10-pass; real Index route 1-fail[Toggle Sidebar]->1-pass; revert dir1 old-over-reach 4 fail; revert dir2 neutered 6 fail)",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch; PASS with 1 LOW finding (F1) documented + 2 informational notes (N1 stray sitemap reverted, N2 no over/under-engineering)",
+  "verdict": "PASS (1 LOW boundary finding F1, documented as a pre-existing unexercised limitation; 7 code cells observed clean + 1 n/a)"
+}

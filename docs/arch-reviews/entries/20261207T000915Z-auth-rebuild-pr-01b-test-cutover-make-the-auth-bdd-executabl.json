@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-06",
+  "ref": "feat/auth-rebuild-test-cutover (vs feat/auth-rebuild-foundation)",
+  "scope": "Auth rebuild PR 01b — test cutover: make the auth BDD executable in CI (un-exclude @auth), retire the 20-file old-impl auth suite wholesale, replace coverage with strengthened registry tests (ASR-001..014) + 11 committed @pending flow BDD specs authored from the Decision Record (D-1..D-80), invert check-bdd-runner rule 3 (auth surface must stay LIVE), update CLAUDE.md/ci.yml/cucumber.mjs, ADR 20261206-auth-rebuild-test-cutover.",
+  "files": [
+    ".github/workflows/ci.yml",
+    "CLAUDE.md",
+    "cucumber.mjs",
+    "features/INDEX.md",
+    "features/bdd-index.json",
+    "scripts/ci/auth-warn-snapshot.json",
+    "scripts/ci/check-bdd-runner.mjs",
+    "scripts/ci/emit-bdd-index.mjs",
+    "scripts/lint/raw-invoke-grandfather.json",
+    "src/features/auth-rebuild/auth-settings-registry.feature",
+    "src/features/auth-rebuild/domain/settings/__tests__/auth-settings.registry.test.ts",
+    "features/step_definitions/auth-settings-registry.steps.ts",
+    "src/features/auth/README.md",
+    "src/features/auth/engine/failure-policy.ts",
+    "src/features/auth/services/auth-failure-policy.ts",
+    "src/test/lib/security-redirect.test.ts",
+    "src/test/smoke/check-bdd-runner.smoke.test.ts",
+    "docs/adr/20261206-auth-rebuild-test-cutover.md",
+    "src/features/auth-rebuild/flows/session-lifecycle.feature",
+    "src/features/auth-rebuild/flows/sign-in.feature",
+    "src/features/auth-rebuild/flows/sign-up.feature",
+    "src/features/auth-rebuild/flows/confirm-signup.feature",
+    "src/features/auth-rebuild/flows/password-reset-request.feature",
+    "src/features/auth-rebuild/flows/password-reset-complete.feature",
+    "src/features/auth-rebuild/flows/recovery-link.feature",
+    "src/features/auth-rebuild/flows/sign-out.feature",
+    "src/features/auth-rebuild/flows/mfa-two-step.feature",
+    "src/features/auth-rebuild/flows/google-oauth.feature",
+    "src/features/auth-rebuild/flows/enumeration-resistance.feature",
+    "DELETED(20): src/features/auth/auth-redirect.feature; engine/__tests__/use-confirm-signup-engine.test.ts; services/__tests__/{auth-classifier.contract,auth-failure-policy.contract,auth-flow.service,confirm-signup.service,login-recode-001.contract,sign-in.service}.test.ts; testing/__tests__/auth-prober.contract.test.ts; testing/contract/{auth-classifier.contract,auth-error-message.contract,auth-failure-policy.contract,auth-flow-lockdown.contract,auth-flow.contract,auth-mfa-lockdown.contract,auth-storage.contract}.test.{ts,tsx}; ui/__tests__/AuthErrorMessage.copy.test.tsx; src/test/features/auth/{auth-mfa-quiet-window,session-and-reset.service,session-refresh.service,sign-up.indeterminate.contract}.test.ts"
+  ],
+  "matrix": {
+    "files": 29,
+    "questions": 4,
+    "findings": 0,
+    "note": "0 confirmed findings after the 6 judge-arch findings (F1-F6) were applied and re-verified; the executable step-definitions glue (features/step_definitions/auth-settings-registry.steps.ts) is included and cleared against the four questions (test glue in the correct location; imports the production registry/schema via their public module; catches report/assert); the matrix below records the four questions over the changed guard/test/feature/doc surface.",
+    "questions_detail": {
+      "boundary": "cleared — guard logic (rule 3 auth-live) lives in scripts/ci; BDD specs live in src/features/auth-rebuild/flows; no business rule moved into a handler/UI. Deletions remove tests only; live src/features/auth/** flow code untouched (2 comment-only edits).",
+      "ownership": "cleared — emit-bdd-index.mjs remains the single source deriving features/bdd-index.json; INDEX.md is the hand-view reconciled by rule 5 (status+count+audiences). No fact mirrored: the feature files own scenario content, the datastore is derived. auth-warn-snapshot.json / raw-invoke-grandfather.json shrunk (entries for deleted tests removed), not duplicated.",
+      "dependency": "cleared — check-bdd-runner imports buildIndex from emit-bdd-index (no hand-rolled walk); guards read only committed files; no request/response/session/cookie/web concern in the guard or domain BDD. grep battery clean.",
+      "error-handling": "cleared — F5 fixed: emit-bdd-index collectFeatures/statSync catch now ENOENT-only, every other error dies (fail-closed); guards exit 1 on violation / 2 on die; no empty catch or swallowed return added."
+    }
+  },
+  "grep_battery": [
+    "rg deleted-test-names (auth-failure-policy.contract|auth-flow-lockdown|auth-mfa-lockdown|auth-prober.contract|login-recode-001|auth-redirect.feature|sign-in.service.test|session-and-reset.service|AuthErrorMessage.copy) across repo (excl node_modules) -> remaining hits are ADRs/audit snapshots (historical, immutable) + .lovable scratch; all 4 live source-comment refs updated to cite the retirement (README.md x2, engine/failure-policy.ts, services/auth-failure-policy.ts, security-redirect.test.ts)",
+    "node scripts/ci/check-bdd-runner.mjs -> exit 0: 26 features reconciled, 11 executable, auth surface live (3 executable across 12 auth features)",
+    "node scripts/ci/arch-gate.mjs --changed -> PASS, 13 files scanned, 0 violations, exit 0",
+    "npm run check:architecture -> PASS, exit 0",
+    "npx vitest run check-bdd-runner.smoke (BDD-R1..R7) -> 7/7 passed; auth-settings.registry (ASR-001..014) -> 14/14 passed; security-redirect -> passed",
+    "npm run typecheck -> exit 0 (no broken imports after 20 deletions); npx eslint <changed .ts> -> exit 0"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "question": "under-engineering",
+      "severity": "med",
+      "file": "scripts/ci/check-bdd-runner.mjs",
+      "note": "rule 3 was vacuous when an auth feature had no @auth tag and keyed only on the tag",
+      "resolution": "FIXED — isAuthFeature detects @auth tag OR src/features/auth-rebuild/ path; real repo must contain >=1 auth feature (fixture runs exempt via BDD_INDEX_ROOT). Discrimination added: BDD-R7."
+    },
+    {
+      "id": "F2",
+      "question": "boundary",
+      "severity": "med",
+      "file": "scripts/ci/check-bdd-runner.mjs",
+      "note": "guard message/header/success overclaimed that login/reset/MFA were covered",
+      "resolution": "FIXED — reworded to 'surface RUNS, not that any specific flow is covered'; success line shows auth executable count + 'per-flow coverage grows as each rebuild lands'."
+    },
+    {
+      "id": "F3",
+      "question": "error-handling",
+      "severity": "med",
+      "file": "src/test/smoke/check-bdd-runner.smoke.test.ts",
+      "note": "BDD-R5 asserted only non-zero exit, so a die()/fixture error could masquerade as detection",
+      "resolution": "FIXED — runCapture() added; BDD-R5 asserts exit code 1 AND /NONE execute/ message (fail for the right reason)."
+    },
+    {
+      "id": "F4",
+      "question": "ownership",
+      "severity": "low",
+      "file": "scripts/ci/check-bdd-runner.mjs",
+      "note": "rule 5 reconciled INDEX.md status+count but not audiences, so the hand-view audience column could drift",
+      "resolution": "FIXED — rule 5 now also asserts the row contains the comma-joined audiences; smoke makeFixture updated to emit the audiences column."
+    },
+    {
+      "id": "F5",
+      "question": "error-handling",
+      "severity": "low",
+      "file": "scripts/ci/emit-bdd-index.mjs",
+      "note": "pre-existing: collectFeatures readdir/stat catch swallowed all errors",
+      "resolution": "FIXED — catch is ENOENT-only (optional root / racing deletion fine); every other error calls die() (fail-closed)."
+    },
+    {
+      "id": "F6",
+      "question": "under-engineering",
+      "severity": "low",
+      "file": "multiple",
+      "note": "stale comments pointing at deleted tests (security-redirect.test.ts, auth/README.md x2, engine/failure-policy.ts, services/auth-failure-policy.ts)",
+      "resolution": "FIXED — all 5 live source references reworded to cite ADR 20261206-auth-rebuild-test-cutover and where coverage is re-established; ADRs/audit snapshots left immutable."
+    }
+  ],
+  "nits_cleared": [],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS, 13 files scanned, 0 violations, exit 0; npm run check:architecture -> PASS, exit 0",
+  "other_gates": "typecheck exit 0; npx eslint <changed .ts/.tsx> exit 0 (flows/*.feature and *.md are not eslint-lintable); check-bdd-runner exit 0; vitest BDD-R1..R7 7/7, ASR-001..014 14/14, security-redirect green",
+  "review_mode": "fresh-context subagent (general-purpose), relayed by judge-arch; 6 findings (0 high) all applied and re-verified this session",
+  "verdict": "PASS (6 findings F1-F6 all fixed + re-verified; 0 open)"
+}

@@ -473,15 +473,20 @@ features/x.feature            # committed, cited as "coverage", but no cucumber 
 cucumber --tags 'not @wip'    # @wip scenarios vanish from the report — undefined steps never surface
 ✅ always — strict runner executes the implemented subset; pending is tracked in the datastore, not hidden
 npm run test:bdd              # cucumber-js strict: an undefined/pending step is a HARD failure
-# unimplemented features carry a @pending tag AND a row in features/bdd-index.json (status: pending)
+# unimplemented features carry a @pending tag; the DERIVED datastore (features/bdd-index.json — generated in CI, NOT committed) records status: pending
 ```
 
-Enforced by the blocking `bdd` CI job (strict `cucumber-js` executes the `not @pending`/`not @auth`
-subset) plus `scripts/ci/check-bdd-runner.mjs` (`bespoke` lane): it reconciles the committed datastore
-`features/bdd-index.json` against the `.feature` files and fails closed on index drift, a feature with no
-declared audience, an `@auth` feature that would execute, or an **empty** executable set (vacuous green).
-Auth features (`@auth`) are excluded — the auth refactor owns them. Pinned + discriminated by
-`src/test/smoke/check-bdd-runner.smoke.test.ts`. See **ADR 20261110**.
+Enforced by the blocking `bdd` CI job (strict `cucumber-js` executes the `not @pending` subset) plus
+`scripts/ci/check-bdd-runner.mjs` (`bespoke` lane): it DERIVES the datastore fresh from the `.feature`
+files (`features/bdd-index.json` is generated in CI, **not committed** — ADR 20261213, so there is no
+committed copy to drift and no cross-PR conflict on it) and fails closed on a feature with no declared
+audience, the **auth surface going dark** (an `@auth`/`auth-rebuild` feature exists but none executes —
+inverted by ADR 20261206, auth now RUNS in this gate), an **empty** executable set (vacuous green), or
+the committed human view `features/INDEX.md` drifting from the derivation. A second `bespoke` guard,
+`scripts/ci/check-generated-bdd-index-uncommitted.mjs`, forbids re-committing the generated datastore.
+Pinned + discriminated by `src/test/smoke/check-bdd-runner.smoke.test.ts` and
+`src/test/smoke/check-generated-bdd-index-uncommitted.smoke.test.ts`. See **ADR 20261110**,
+**ADR 20261206-auth-rebuild-test-cutover**, **ADR 20261213-generated-bdd-index-not-committed**.
 
 ---
 

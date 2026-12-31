@@ -5,7 +5,7 @@
 -- the RPC as each role: owner-teacher, other-teacher, admin, outsider. Runs in a rolled-back txn.
 
 BEGIN;
-SELECT plan(17);
+SELECT plan(18);
 
 -- ── Column shape ───────────────────────────────────────────────────────────────
 SELECT has_column('public', 'cohorts', 'registration_status', 'cohorts.registration_status exists');
@@ -56,8 +56,9 @@ VALUES ('55555555-0000-0000-0000-000000000000', '11111111-0000-0000-0000-0000000
         'Cohort 1', CURRENT_DATE, CURRENT_DATE + 30, 'UTC', 'https://example.com/register',
         'published', 'coming_soon');
 
--- For the registration-open invariant: a DRAFT cohort and a PUBLISHED-but-ENDED cohort. Opening
--- registration on either must be rejected (both would be filtered out of the public gateways).
+-- For the registration-open invariant (publish-DECOUPLED, ADR 20261214): a DRAFT future cohort (now
+-- OPENABLE — publish no longer gates it), a PUBLISHED-but-ENDED cohort and a CANCELLED future cohort
+-- (both still rejected — they are filtered out of the public gateways: ended / terminal).
 INSERT INTO public.cohorts (id, class_id, label, start_date, end_date, timezone, registration_url, status, registration_status)
 VALUES
   ('66666666-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000000',
@@ -65,7 +66,10 @@ VALUES
    'draft', 'coming_soon'),
   ('77777777-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000000',
    'Ended Cohort', CURRENT_DATE - 60, CURRENT_DATE - 1, 'UTC', 'https://example.com/register',
-   'published', 'coming_soon');
+   'published', 'coming_soon'),
+  ('88888888-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000000',
+   'Cancelled Cohort', CURRENT_DATE, CURRENT_DATE + 30, 'UTC', 'https://example.com/register',
+   'cancelled', 'coming_soon');
 
 SET session_replication_role = default;
 
@@ -123,33 +127,40 @@ SELECT is(
       AND action = 'set_registration_status'),
   2, 'each registration-status change is recorded in class_audit');
 
--- ── Registration-open invariant (ADR 20261125): register_now/live only on published + future ──
--- 13. register_now on a DRAFT cohort is rejected — the exact false-negative the invariant closes
---     (an admin "opens enrollment" but the cohort is filtered out of the public gateways).
-SET LOCAL ROLE authenticated;
-SET LOCAL "request.jwt.claims" = '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
-SELECT throws_ok(
-  $$ SELECT public.set_cohort_registration_status('66666666-0000-0000-0000-000000000000', 'register_now') $$,
-  '23514', NULL, 'cannot open registration on a DRAFT cohort (it would show "not open" publicly)');
-RESET ROLE;
-
--- 14. …but a NOT-yet-open status (coming_soon) is still settable on a draft cohort.
+-- ── Registration-open invariant (ADR 20261214, publish-DECOUPLED): register_now/live only on a
+--    non-terminal (not archived/cancelled) + future cohort. Publish status is NOT a gate. ──
+-- 13. register_now on a DRAFT, future cohort SUCCEEDS now — the unstick (publish no longer gates it).
+--     This is the exact case that was reported broken (January 2027 could not be opened).
 SET LOCAL ROLE authenticated;
 SET LOCAL "request.jwt.claims" = '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
 SELECT lives_ok(
-  $$ SELECT public.set_cohort_registration_status('66666666-0000-0000-0000-000000000000', 'coming_soon') $$,
-  'coming_soon is still settable on a draft cohort (it is not an open state)');
+  $$ SELECT public.set_cohort_registration_status('66666666-0000-0000-0000-000000000000', 'register_now') $$,
+  'register_now IS now allowed on a DRAFT, future-dated cohort (publish is no longer a gate)');
 RESET ROLE;
 
--- 15. register_now on a PUBLISHED-but-ENDED cohort is rejected (past end_date fails the invariant).
+-- 14. …and it actually changed to register_now.
+SELECT is(
+  (SELECT registration_status::text FROM public.cohorts WHERE id = '66666666-0000-0000-0000-000000000000'),
+  'register_now', 'the draft cohort was actually opened');
+
+-- 15. register_now on a PUBLISHED-but-ENDED cohort is still rejected (past end_date fails the invariant).
 SET LOCAL ROLE authenticated;
 SET LOCAL "request.jwt.claims" = '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
 SELECT throws_ok(
   $$ SELECT public.set_cohort_registration_status('77777777-0000-0000-0000-000000000000', 'register_now') $$,
-  '23514', NULL, 'cannot open registration on a published cohort whose end_date has passed');
+  '23514', NULL, 'cannot open registration on a cohort whose end_date has passed (ended = hidden)');
 RESET ROLE;
 
--- 16. register_now on a published + future cohort SUCCEEDS — the valid open case the invariant allows.
+-- 16. register_now on a CANCELLED (terminal), future cohort is rejected — terminal cohorts are hidden
+--     from the public gateways, so opening one would be a false "open" (the guard still covers it).
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+SELECT throws_ok(
+  $$ SELECT public.set_cohort_registration_status('88888888-0000-0000-0000-000000000000', 'register_now') $$,
+  '23514', NULL, 'cannot open registration on a cancelled cohort (terminal = hidden)');
+RESET ROLE;
+
+-- 17. register_now on a published + future cohort SUCCEEDS — the valid open case (still allowed).
 SET LOCAL ROLE authenticated;
 SET LOCAL "request.jwt.claims" = '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
 SELECT lives_ok(
@@ -157,12 +168,12 @@ SELECT lives_ok(
   'register_now IS allowed on a published, future-dated cohort (the valid open case)');
 RESET ROLE;
 
--- 17. The guard covers BOTH open states: 'live' on a DRAFT cohort is rejected too (not just register_now).
+-- 18. The guard covers BOTH open states: 'live' on a DRAFT, future cohort is ALSO allowed now.
 SET LOCAL ROLE authenticated;
 SET LOCAL "request.jwt.claims" = '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
-SELECT throws_ok(
+SELECT lives_ok(
   $$ SELECT public.set_cohort_registration_status('66666666-0000-0000-0000-000000000000', 'live') $$,
-  '23514', NULL, 'cannot set LIVE on a draft cohort either (the guard covers both open states)');
+  'LIVE is allowed on a draft, future cohort too (the guard covers both open states symmetrically)');
 RESET ROLE;
 
 SELECT * FROM finish();

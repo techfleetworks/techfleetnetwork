@@ -1,6 +1,6 @@
 # 20261206 — Auth rebuild: a single zod-validated settings registry (D-71 / D-72)
 
-- Status: Accepted
+- Status: Accepted — superseded **as the Feature 1.1 decision record** by [20261208-auth-rebuild-feature-1.1-settings-as-code](20261208-auth-rebuild-feature-1.1-settings-as-code.md) (2026-12-08). The registry pattern decided here (D-71 one zod contract, D-72 session values, the single-source drift gate, inert strangler) is **retained unchanged and extended** by that ADR; only the mis-anchoring of Feature 1.1 to D-71/D-72 and the session-only scope are corrected there. Feature 1.1's governing decisions are D-69/D-47/D-3/D-4.
 - Date: 2026-12-06
 - Deciders: product owner (mdenner), engineering
 - Ticket: (Notion) Auth Refactor Decision Tracking — D-71 (one zod contract), D-72 (session values); Build Plan Epic 1 (foundation first)

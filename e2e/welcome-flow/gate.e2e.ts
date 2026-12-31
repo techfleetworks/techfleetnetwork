@@ -78,13 +78,17 @@ test.describe("@reliability Welcome Flow gate — lockout safety", () => {
     await page.goto("/welcome");
     await page.waitForLoadState("networkidle").catch(() => {});
     await expect(page.getByRole("button", { name: /skip/i })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /skip/i })).toHaveCount(0);
+    // Exclude the global WCAG 2.4.1 "Skip to main content" skip-nav link that AppLayout renders
+    // on every authed shell — it is a required a11y affordance, not a skip-the-FLOW control. The
+    // contract is "no skip/close out of the flow", so only a /skip/i link that is NOT the
+    // skip-to-main-content nav would be a violation.
+    await expect(
+      page.getByRole("link", { name: /skip/i }).filter({ hasNotText: /main content/i })
+    ).toHaveCount(0);
     await expect(page.getByRole("button", { name: /close/i })).toHaveCount(0);
   });
 
-  test("no bypass — a second authed route also redirects the incomplete user", async ({
-    page,
-  }) => {
+  test("no bypass — a second authed route also redirects the incomplete user", async ({ page }) => {
     await seed(page, INCOMPLETE.email);
     await page.goto("/courses");
     await page.waitForURL("**/welcome", { timeout: 15000 });
