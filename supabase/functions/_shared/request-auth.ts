@@ -1,12 +1,9 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import {
-  extractBearerToken,
-  getAdminClient,
-  getUserClient,
-} from "./admin-client.ts";
+import { extractBearerToken, getAdminClient, getUserClient } from "./admin-client.ts";
 import { jsonResponse } from "./http.ts";
 import { auditEdgeEvent, getOrCreateTraceId } from "./audit.ts";
 import type { AuditSeverity } from "./audit.ts";
+import { decideRevocation } from "./revocation-decision.ts";
 
 export interface AuthenticatedRequestContext {
   authHeader: string;
@@ -48,7 +45,14 @@ export function issuedAtIsoFromClaims(claims: unknown): string | null {
 export async function requireAuthenticatedRequest(
   req: Request,
   fn?: string,
-  options: { missingTokenSeverity?: AuditSeverity; auditClient?: SupabaseClient } = {},
+  options: {
+    missingTokenSeverity?: AuditSeverity;
+    auditClient?: SupabaseClient;
+    // Test seam only: inject the user-scoped client so the revocation path can be
+    // exercised end-to-end without real Supabase env. Production call sites omit it,
+    // so the default (getUserClient) is unchanged.
+    userClient?: SupabaseClient;
+  } = {}
 ): Promise<AuthenticatedRequestContext | Response> {
   const token = extractBearerToken(req);
   if (!token) {
@@ -65,7 +69,7 @@ export async function requireAuthenticatedRequest(
   }
 
   const authHeader = `Bearer ${token}`;
-  const userClient = getUserClient(authHeader);
+  const userClient = options.userClient ?? getUserClient(authHeader);
   const { data, error } = await userClient.auth.getClaims(token);
   const userId = data?.claims?.sub;
 
@@ -85,58 +89,48 @@ export async function requireAuthenticatedRequest(
   // Server-side session revocation (SEC-1 / RH1). A stolen token that bypasses the
   // SPA still lands here, so this is where revocation must be enforced — one server
   // owner, not the browser. The revoked check runs for EVERY authenticated edge call.
+  // The verdict (missing-iat / indeterminate / revoked / ok) is the pure, single-sourced
+  // `decideRevocation` (revocation-decision.ts), exercised directly by the @security BDD
+  // scenarios; this adapter owns only the IO around it.
   const issuedAtIso = issuedAtIsoFromClaims(data?.claims);
-  if (!issuedAtIso) {
-    // A validated JWT with no numeric `iat` is unverifiable for revocation — fail closed.
-    if (fn) {
-      void auditEdgeEvent(options.auditClient ?? getAdminClient(), {
-        fn,
-        event: "authn_unauthorized",
-        severity: "warn",
-        userId,
-        traceId: getOrCreateTraceId(req),
-        fields: ["reason:missing_iat"],
-      });
-    }
-    return jsonResponse({ error: "Unauthorized" }, 401);
+  // Only consult the RPC once we have a usable issued-at; with none, the decision fails
+  // closed before any query runs (matching the original short-circuit).
+  let revoked: boolean | null = null;
+  let revokeErrorMessage: string | null = null;
+  if (issuedAtIso) {
+    const rpc = await userClient.rpc("is_session_revoked", {
+      _user_id: userId,
+      _issued_at: issuedAtIso,
+    });
+    revoked = (rpc.data as boolean | null) ?? null;
+    revokeErrorMessage = rpc.error ? rpc.error.message : null;
   }
 
-  const { data: revoked, error: revokeError } = await userClient.rpc("is_session_revoked", {
-    _user_id: userId,
-    _issued_at: issuedAtIso,
+  const decision = decideRevocation({
+    issuedAtIso,
+    revoked,
+    revokeError: revokeErrorMessage !== null,
   });
 
-  if (revokeError) {
-    // Report (don't hide) and fail closed: a token whose revocation status we cannot
-    // determine is not honored. 503 (not 401) is deliberate — a transient DB error is
-    // retryable and must NOT read as a credential verdict that forces a client sign-out
-    // (the June 2026 lockout class). See ADR 20261106-server-side-session-revocation.
+  if (decision.outcome !== "authenticated") {
     if (fn) {
       void auditEdgeEvent(options.auditClient ?? getAdminClient(), {
         fn,
         event: "authn_unauthorized",
-        severity: "error",
+        severity: decision.outcome === "revocation_check_failed" ? "error" : "warn",
         userId,
         traceId: getOrCreateTraceId(req),
-        errorMessage: revokeError.message,
-        fields: ["reason:revocation_check_failed"],
+        ...(decision.outcome === "revocation_check_failed" && revokeErrorMessage !== null
+          ? { errorMessage: revokeErrorMessage }
+          : {}),
+        fields: [`reason:${decision.reason}`],
       });
     }
-    return jsonResponse({ error: "Unable to verify session" }, 503);
-  }
-
-  if (revoked === true) {
-    if (fn) {
-      void auditEdgeEvent(options.auditClient ?? getAdminClient(), {
-        fn,
-        event: "authn_unauthorized",
-        severity: "warn",
-        userId,
-        traceId: getOrCreateTraceId(req),
-        fields: ["reason:session_revoked"],
-      });
-    }
-    return jsonResponse({ error: "Unauthorized" }, 401);
+    const body =
+      decision.outcome === "revocation_check_failed"
+        ? { error: "Unable to verify session" }
+        : { error: "Unauthorized" };
+    return jsonResponse(body, decision.status);
   }
 
   return { authHeader, token, userId, userClient };
@@ -144,7 +138,7 @@ export async function requireAuthenticatedRequest(
 
 export async function requireAdminRequest(
   req: Request,
-  fn?: string,
+  fn?: string
 ): Promise<AuthenticatedRequestContext | Response> {
   const auth = await requireAuthenticatedRequest(req, fn);
   if (auth instanceof Response) return auth;
@@ -155,9 +149,7 @@ export async function requireAdminRequest(
   });
 
   if (error) {
-    console.error(
-      JSON.stringify({ level: "error", action: "admin_authorization_check" }),
-    );
+    console.error(JSON.stringify({ level: "error", action: "admin_authorization_check" }));
     if (fn) {
       void auditEdgeEvent(getAdminClient(), {
         fn,

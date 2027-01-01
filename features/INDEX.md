@@ -74,7 +74,7 @@ no audience mapping fails `check-bdd-runner`):
 | pending    | 0 / 14       | _shared              | [figma-extract](../supabase/functions/_shared/figma-extract.feature)                                 | authenticated, partner          |
 | executable | 5 / 5        | _shared              | [html-to-text](../supabase/functions/_shared/html-to-text.feature)                                   | authenticated, internal         |
 | partial    | 3 / 4        | _shared              | [prompt-injection](../supabase/functions/_shared/prompt-injection.feature)                           | authenticated, internal         |
-| pending    | 0 / 3        | _shared              | [session-revocation](../supabase/functions/_shared/session-revocation.feature)                       | authenticated, admin            |
+| partial    | 2 / 3        | _shared              | [session-revocation](../supabase/functions/_shared/session-revocation.feature)                       | authenticated, admin            |
 | pending    | 0 / 16       | discord-interactions | [fleety-2.1-discord](../supabase/functions/discord-interactions/fleety-2.1-discord.feature)          | authenticated, partner          |
 | pending    | 0 / 12       | fleety-extract       | [fleety-2.2-f-uploads](../supabase/functions/fleety-extract/fleety-2.2-f-uploads.feature)            | authenticated                   |
 | pending    | 0 / 5        | handoff-download     | [handoff-download](../supabase/functions/handoff-download/handoff-download.feature)                  | authenticated                   |

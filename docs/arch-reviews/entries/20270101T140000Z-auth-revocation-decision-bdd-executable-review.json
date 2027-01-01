@@ -1,0 +1,52 @@
+{
+  "date": "2027-01-01",
+  "ref": "test/revocation-edge-bdd-executable (vs origin/main)",
+  "scope": "Extract the server session-revocation verdict out of the Deno edge helper requireAuthenticatedRequest into a pure runtime-agnostic module (decideRevocation in supabase/functions/_shared/revocation-decision.ts) so the Deno edge adapter AND the Node cucumber step defs import ONE decision (no duplicate 401/503 mapping); route requireAuthenticatedRequest through it (behavior-identical); add a backward-compatible options.userClient test seam; add Deno unit + end-to-end tests; and wire 2 of the 3 @security scenarios in session-revocation.feature executable (the 3rd, a write-path/admin.signOut mechanism invariant, stays @pending under its guard check-session-revocation-enforced.mjs). Realizes Feature 5.2 Task 3 at the BDD-execution layer only (not 5.2 done). See ADR 20270101-auth-revocation-decision-bdd-executable.",
+  "files": [
+    "supabase/functions/_shared/revocation-decision.ts",
+    "supabase/functions/_shared/request-auth.ts",
+    "supabase/functions/_shared/request-auth.test.ts",
+    "features/step_definitions/auth-session-revocation.steps.ts",
+    "supabase/functions/_shared/session-revocation.feature",
+    "features/INDEX.md",
+    "docs/adr/20270101-auth-revocation-decision-bdd-executable.md",
+    "docs/adr/README.md"
+  ],
+  "matrix": {
+    "files": 4,
+    "questions": 4,
+    "cells": 16,
+    "findings": 1,
+    "note": "4 changed CODE files (revocation-decision.ts, request-auth.ts, request-auth.test.ts, auth-session-revocation.steps.ts) x 4 questions. The .feature + INDEX.md + ADR + README are spec/docs (n/a to the code matrix; consistency cross-checked). Fresh-context subagent (general-purpose, dispatched by judge-arch) surfaced 1 finding (0 high, 0 med, 1 low); FIXED in this same change and re-verified. Post-remediation every cell is cleared or n/a with evidence.",
+    "questions_detail": {
+      "boundary": "cleared. decideRevocation holds only the verdict; request-auth.ts keeps all IO (getClaims, is_session_revoked RPC, audit emission, Response building) and only routes the branch choice through the decision. auth-session-revocation.steps.ts drives the production decision (not a copy).",
+      "ownership": "cleared. The 401/503/authenticated status mapping is single-sourced in revocation-decision.ts; request-auth.ts uses decision.status/reason (no duplicated literals); the step defs import the same module. No second copy.",
+      "dependency": "cleared. revocation-decision.ts has ZERO imports (no Deno/npm:/web), so Node/tsx imports it cleanly; request-auth.ts imports the pure decision downward and remains the sole IO owner; the Node step def imports only the pure module (never the Deno-tainted request-auth.ts).",
+      "error-handling": "cleared after fix. recover/retry (503 retryable vs 401) + report (audit emission) + fail-closed (missing iat, rpc error) preserved exactly vs the three original inline branches; the no-RPC-when-iat-missing short-circuit preserved. L1 (empty-string rpc error message dropped from audit vs original) FIXED by gating on revokeErrorMessage !== null."
+    }
+  },
+  "grep_battery": [
+    "grep -n 'import' supabase/functions/_shared/revocation-decision.ts -> NONE (zero imports; pure, Node+Deno importable). CLEAN.",
+    "grep for duplicated status mapping: the 401/503 literals and outcome->status appear ONLY in revocation-decision.ts; request-auth.ts uses decision.status (no second copy). CLEAN.",
+    "all 11 production call sites of requireAuthenticatedRequest call (req) / (req, FN) / {missingTokenSeverity} -- NONE pass userClient, so the test seam leaves production on the unchanged getUserClient default. CLEAN.",
+    "behavior-preservation: new decideRevocation-routed branch == 3 removed inline branches on every dimension: status (401/503/401), body ('Unauthorized' vs 'Unable to verify session'), audit severity (warn/error), reason field (missing_iat/revocation_check_failed/session_revoked), precedence, and RPC-not-called-when-iat-missing. Identical."
+  ],
+  "findings": [
+    {
+      "id": "L1",
+      "question": "error-handling",
+      "severity": "low",
+      "file": "supabase/functions/_shared/request-auth.ts",
+      "summary": "The 503 audit row included errorMessage only when revokeErrorMessage was truthy; the original branch set errorMessage: revokeError.message unconditionally. An rpc error carrying an empty-string message would omit the (empty) field where the old code included it. Behaviorally negligible (Postgres/PostgREST errors always carry a non-empty message; status/body/severity/reason unaffected), but not exact parity.",
+      "evidence": "request-auth.ts audit spread `...(decision.outcome === 'revocation_check_failed' && revokeErrorMessage ? {errorMessage} : {})` -- truthy gate vs the original unconditional include.",
+      "resolution": "FIXED this change: gate on `revokeErrorMessage !== null` so the revocation_check_failed branch always includes the exact message (including ''), matching the original exactly. Re-verified: deno check exit 0, 12/12 deno tests, arch-gate PASS."
+    }
+  ],
+  "advisories_fixed": [
+    "L1 (empty-string rpc error message now preserved in the 503 audit row, exact parity with the original)"
+  ],
+  "mechanical_gate": "npm run check:architecture (arch-gate --changed) -> PASS, 0 violations, exit 0 (re-run after the L1 fix).",
+  "other_gates": "deno check request-auth.ts + revocation-decision.ts exit 0; deno test request-auth.test.ts 12/12 passed (4 decideRevocation unit, 4 requireAuthenticatedRequest end-to-end via injected client, 4 pre-existing); cucumber default profile 214 scenarios/1102 steps passed incl. the 2 new @security scenarios; MUTATION PROOF: neutering the revoked branch reds the cucumber scenario AND both deno tests, reverting restores green; check-bdd-runner 35 features reconciled; check-auth-requirement-traceability OK (feature is _shared/, outside the @auth id regime); check-session-revocation-enforced OK (Rule A is_session_revoked present, Rule B shrink-only); guard smoke tests 15/15 passed. All 2027-01-01.",
+  "review_mode": "fresh-context subagent (general-purpose) dispatched by judge-arch over all 4 changed code files x 4 questions + behavior-preservation diff check + grep battery; 1 low finding then remediated and re-verified (arch-gate + deno re-run green).",
+  "verdict": "PASS after remediation -- 1 finding (0 high, 0 med, 1 low); L1 fixed in this change and re-verified. Matrix clean post-fix."
+}
