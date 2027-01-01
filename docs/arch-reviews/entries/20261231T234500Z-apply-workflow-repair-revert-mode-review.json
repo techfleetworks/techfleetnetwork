@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-31",
+  "ref": "chore/apply-wf-repair-revert-mode (vs origin/main)",
+  "scope": "Add a repair-revert workflow_dispatch mode to .github/workflows/apply-migrations-prod.yml to clear an ORPHAN ledger row (a version in prod's supabase_migrations.schema_migrations ledger whose migration file no longer exists on main -- here 20261214140000, left after MIGRATION-ORDER-001 forced #573's already-applied migration to be renumbered to 20261231130000 when #493 merged first). Runs `supabase migration repair --status reverted ${VERSIONS}` under the same environment:production approval gate and branch-freshness guard as the existing repair mode, plus a guard that refuses any version whose migration file still exists (so it can only clear a true orphan, never silently re-run a live migration). Extends ADR 20261126; recorded in ADR 20261231.",
+  "files": [
+    ".github/workflows/apply-migrations-prod.yml",
+    "docs/adr/20261231-apply-workflow-repair-revert-mode.md",
+    "docs/adr/README.md"
+  ],
+  "matrix": {
+    "files": 1,
+    "questions": 4,
+    "cells": 4,
+    "findings": 2,
+    "note": "1 runtime/code file (apply-migrations-prod.yml, a GitHub Actions workflow) x 4 questions = 4 cells. docs/adr/20261231-*.md and docs/adr/README.md are documentation (ADR + index row) -- read for accuracy, no matrix required (their only Q with bite is error-handling = evidence integrity, which produced finding 2). Reviewed by a fresh-context general-purpose subagent dispatched by judge-arch; an adversarial re-run of the live-migration guard disconfirmed the first pass's implicit clear and produced finding 1.",
+    "questions_detail": {
+      "boundary": "CLEARED. Recovery logic is colocated in the gated applier, mirroring the existing `repair` step (new step mirrors the repair step structure). Correct home; not misplaced.",
+      "ownership": "CLEARED. The ledger supabase_migrations.schema_migrations is written only through the Supabase CLI front door (`supabase migration repair --status reverted`), never a raw DELETE -- exactly the owner-interface write that the ADR's rejected Option 1 (hand DELETE) would have violated. No mirrored fact.",
+      "dependency": "n/a. CI workflow orchestration glue; no domain/service code reaching into transport concerns.",
+      "error-handling": "FINDING 1 (HIGH, now RESOLVED): the live-migration guard failed open under `set -f`. Other failure paths were and remain correct: `set -euo pipefail`, empty-input check, digit-only validation, `::error::`+non-zero exit."
+    }
+  },
+  "grep_battery": [
+    "No new trigger: workflow still has only workflow_dispatch -- `grep -nE '^\\s*(push|pull_request)\\s*:'` on apply-migrations-prod.yml returns none. CLEAN.",
+    "Branch-freshness guard covers the new mode: the `git merge-base --is-ancestor origin/main HEAD` step's `if` includes `inputs.mode == 'repair-revert'`. CLEAN.",
+    "Human gate preserved: the new step is inside the `apply` job which declares `environment: production`; the diff does not touch that. CLEAN.",
+    "Input safety: VERSIONS arrives via env (not inline), `set -f` precedes splitting, each token is validated digits-only (`case \"$v\" in \"\" | *[!0-9]*) exit 1`). No shell/glob injection. CLEAN.",
+    "Guard reproduction (the disconfirming test): ran the shipped loop under `set -f` in the worktree. find-based check -> 20261231130000 + 20261231120000 (live, file present) => GUARD FIRES/refused; 20261214140000 (orphan, file gone) => guard passes. The pre-fix `ls ...${v}_*.sql` glob did NOT fire for the live file under noglob (fails open) -- that was finding 1."
+  ],
+  "findings": [
+    {
+      "question": "error-handling",
+      "severity": "high",
+      "file": ".github/workflows/apply-migrations-prod.yml",
+      "statement": "The new live-migration guard `if ls \"supabase/migrations/${v}_\"*.sql >/dev/null 2>&1` never fired: `set -f` (noglob) is active across the loop, so the `*` was left UNexpanded, `ls` received a literal `supabase/migrations/<v>_*.sql` that matches no file, the `if` was always false, and the guard failed OPEN. It was the only new safety repair-revert adds over `repair`; a typo'd LIVE version would have had its ledger row dropped and the migration re-run against prod on the next push.",
+      "resolution": "RESOLVED. Replaced the shell-glob test with find's own matcher (unaffected by noglob): `if [ -n \"$(find supabase/migrations -maxdepth 1 -name \"${v}_*.sql\" -print -quit)\" ]`. Proven by re-running the exact loop under `set -f`: live versions 20261231130000 and 20261231120000 are now REFUSED, orphan 20261214140000 passes. Added an inline comment explaining why a glob fails open here and find does not. Caught by the fresh-context judge-arch subagent."
+    },
+    {
+      "question": "error-handling",
+      "severity": "med",
+      "file": "docs/adr/20261231-apply-workflow-repair-revert-mode.md",
+      "statement": "The ADR marked the live-migration guard as `observed`/guaranteed ('guarded by construction', evidence-ledger row stating the step errors on a live version) while, per finding 1, the re-runnable source actually failed open -- an evidence-integrity defect (a reader/approver would trust a guarantee that did not hold).",
+      "resolution": "RESOLVED. Fixed finding 1 first, then ran the re-runnable proof (guard fires on live, passes on orphan) so the `observed` claim is now true. Updated the Decision-outcome bullet, the evidence-ledger row, and Confirmation to describe the find-based check and cite the actual reproduction, noting the noglob failure mode it avoids."
+    }
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS (1 file scanned -- apply-migrations-prod.yml; docs not scanned; 0 violations). Re-run after the finding-1 fix: still PASS.",
+  "other_gates": "YAML parse OK (PyYAML safe_load; mode.options == [dry-run, push, bootstrap-ledger, repair, repair-revert]; apply job has 10 steps). prettier --check clean on the workflow and ADR + README. Note: full `npm run check:architecture` and CI gate suite run on the PR, not locally (worktree has no node_modules).",
+  "review_mode": "fresh-context general-purpose subagent dispatched by judge-arch over the 1 changed runtime file x 4 questions + the docs; grep battery run; guard reproduced under set -f as the disconfirming case. 2 findings (1 HIGH error-handling, 1 MED evidence-integrity), both fixed in-change and re-verified before this record.",
+  "verdict": "PASS after fix -- 4x4 matrix observed clean once finding 1 (guard fails open under noglob) was fixed with a find-based test and proven, and finding 2 (ADR overstated the guard) was corrected to match. Honest limit: all verdicts are static-read + local shell reproduction `observed` on the working tree 2026-12-31; the end-to-end behavior (the mode actually reverting the orphan in prod) is `inferred` from the CLI contract + the apply-log evidence that the runner reaches the ledger, not yet `observed` against a real dispatch -- that runs post-merge under the production approval gate."
+}
