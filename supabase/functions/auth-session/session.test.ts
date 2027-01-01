@@ -19,8 +19,8 @@ import {
   type CreateSessionDeps,
   type CreateSessionInput,
   type JtiRecord,
-} from "./session-verify.ts";
-import { computeSessionDeadlines, isErr, type DpopProofClaims } from "./session-domain.ts";
+} from "../_shared/session/session-verify.ts";
+import { computeSessionDeadlines, isErr, type DpopProofClaims } from "../_shared/session/session-domain.ts";
 
 const NOW = 1_000_000_000;
 const URL = "https://www.techfleet.network/functions/v1/auth-session";

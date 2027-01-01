@@ -11,8 +11,8 @@ import { describe, it, expect } from "vitest";
 import {
   EDGE_DPOP_SETTINGS,
   EDGE_SESSION_SETTINGS,
-} from "../../../../../supabase/functions/auth-session/session-settings";
-import * as edge from "../../../../../supabase/functions/auth-session/session-domain";
+} from "../../../../../supabase/functions/_shared/session/session-settings";
+import * as edge from "../../../../../supabase/functions/_shared/session/session-domain";
 
 // Domain + registry originals (the source of truth)
 import { AUTH_SETTINGS } from "../../domain/settings/auth-settings.registry";
@@ -37,7 +37,7 @@ import {
 } from "../../domain/session/reference-cookie";
 import { isOk, isErr } from "../../domain/result";
 import { verifySession } from "../../service/verify-session.command";
-import { verifySessionEdge } from "../../../../../supabase/functions/auth-session/session-verify";
+import { verifySessionEdge } from "../../../../../supabase/functions/_shared/session/session-verify";
 import { AUTH_CUTOVER_FLAGS } from "../../domain/cutover-flags";
 
 describe("edge parity: settings mirror equals the registry (single source)", () => {

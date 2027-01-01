@@ -2,7 +2,7 @@
 /**
  * device-key — the CLIENT DPoP signer, proven against the EDGE verifier in one suite (the cross-test the
  * PR 05 plan requires: client-computed `jkt` === edge-computed `jkt`, and a proof this file mints is
- * ACCEPTED by supabase/functions/auth-session/dpop-crypto.ts `decodeAndVerify`, byte-for-byte).
+ * ACCEPTED by supabase/functions/_shared/session/dpop-crypto.ts `decodeAndVerify`, byte-for-byte).
  *
  * Node env for a real `crypto.subtle` + `crypto.randomUUID` (jsdom's is a stub). IndexedDB is NOT exercised
  * here — `loadOrCreateDeviceKey` is the browser-only seam whose storage behaviour is proven by the P2
@@ -10,7 +10,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { buildDpopProof, computeJkt, type DeviceKey } from "../device-key";
-import { decodeAndVerify } from "../../../../../supabase/functions/auth-session/dpop-crypto";
+import { decodeAndVerify } from "../../../../../supabase/functions/_shared/session/dpop-crypto";
 
 async function freshDeviceKey(): Promise<DeviceKey> {
   const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, [

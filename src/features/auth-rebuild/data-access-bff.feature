@@ -3,16 +3,20 @@
 #
 # PENDING: committed @security spec, no step definitions yet. The pure authorization kernel these scenarios
 # describe (domain/data-access/**) is already proven EXECUTABLE at the unit layer
-# (domain/data-access/__tests__/authorize-data-access.test.ts) — the repo pattern for a security control
-# whose behavioral @auth BDD awaits an owner-assigned AUTH-BDD-#### id. These become executable in the
-# realization slice (05b-ii), when the edge data-proxy endpoint is built behind its flag and the owner
-# assigns ids; the "direct-to-Supabase is refused" scenario de-pends with the app-wide move of every data
+# (domain/data-access/__tests__/authorize-data-access.test.ts), and the JWT/token controls below are proven
+# at the unit layer by the shared DPoP verifier's tests (data-source/__tests__/dpop-crypto.test.ts) — the
+# repo pattern for a security control whose behavioral @auth BDD awaits an owner-assigned AUTH-BDD-#### id.
+# The realization slice (05b-ii) HAS now built the edge data-proxy endpoint (supabase/functions/auth-data)
+# behind the auth_data cutover flag; these become EXECUTABLE once the owner assigns ids (the remaining
+# dependency). The "direct-to-Supabase is refused" scenario de-pends with the app-wide move of every data
 # call behind the BFF (05b-ii/05c), and the live data-reach is gated on the D-4 narrow Postgres role (P1).
 #
 # AUTHORITY: B1 + DPoP Spec ("Data Access and Session Binding, Full BFF"); ADRs
-# 20261118-auth-data-access-bff-dpop, 20261214-auth-rebuild-bff-data-proxy. OWASP: Identity Propagation
-# Patterns (control 4 — a valid proof is not permission; control 9 — internal assertions never returned),
-# Authorization, REST Security.
+# 20261118-auth-data-access-bff-dpop, 20261214-auth-rebuild-bff-data-proxy, 20270101-auth-rebuild-data-proxy-endpoint.
+# OWASP: Identity Propagation Patterns (control 4 — a valid proof is not permission; control 9 — internal
+# assertions never returned), Authorization, REST Security, and the JSON Web Token cheat sheet (the proxy
+# trusts no client-tamperable token: it consumes no bearer JWT, and the one token it verifies — the DPoP
+# proof JWS — is algorithm-pinned, with alg:none and algorithm-confusion refused before any key import).
 #
 # NOT in this feature: the Realtime (WebSocket) @security scenarios — CSWSH origin allow-list and
 # close-on-revocation — which belong to the Realtime plane (PR 05c), and the session+DPoP binding scenarios,
@@ -63,3 +67,17 @@ Feature: The BFF authorizes every data call for itself — a valid proof is not 
     Given an authorized data read for a member
     When the proxy returns the result
     Then the response carries only the data, not the member's audience or any internal assertion
+
+  @security @owasp:jwt @severity:critical
+  Scenario: A forged or tampered bearer token authorizes nothing — the proxy trusts no platform JWT
+    Given the proxy does its own in-code verification and the platform JWT gate is turned off
+    When a caller presents a forged or tampered bearer JWT but no valid device-bound session and proof
+    Then the proxy authenticates nothing and the call is refused
+    And only the opaque device-bound session reference and its DPoP proof can authenticate a data call
+
+  @security @owasp:jwt @severity:high
+  Scenario: The one token the proxy verifies — the DPoP proof — is algorithm-pinned at the data plane
+    Given a request to the proxy whose DPoP proof is signed with "alg:none" or a confused algorithm
+    When the proxy verifies the proof with the shared, algorithm-pinned verifier
+    Then the proof is refused and no session is established
+    And the same hardened verification guards the session plane and the data plane alike

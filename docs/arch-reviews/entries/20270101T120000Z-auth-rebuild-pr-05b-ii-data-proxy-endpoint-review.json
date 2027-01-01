@@ -1,0 +1,83 @@
+{
+  "date": "2027-01-01",
+  "ref": "feat/auth-rebuild-data-proxy-endpoint (vs origin/main)",
+  "scope": "Auth rebuild PR 05b-ii -- the realization of the 05b-i BFF data-proxy authorization contract: the inert edge auth-data endpoint (flag-gated 404 behind auth_data default OFF; verify device-bound session + DPoP proof -> decideDataAccess deny-by-default -> fail-closed narrow-role seam, never service_role), a Deno-clean edge mirror of the authorization kernel pinned by data-access-edge-parity.test.ts, the narrow-db credential seam, the new auth_data cutover flag, config.toml + ci.yml wiring, an OWASP JWT threat model (no bearer/GoTrue JWT trusted; the one verified JWS -- the DPoP proof -- is algorithm-pinned) with two @owasp:jwt @pending BDD scenarios, and the load-bearing structural move: the session verifier promoted from auth-session/ to _shared/session/ so auth-session and auth-data import ONE copy (Option A). Additive/inert; no cutover.",
+  "files": [
+    "supabase/functions/auth-data/index.ts",
+    "supabase/functions/auth-data/data-access.ts",
+    "supabase/functions/auth-data/narrow-db.ts",
+    "supabase/functions/auth-data/data-access.test.ts",
+    "supabase/functions/auth-data/narrow-db.test.ts",
+    "supabase/functions/_shared/session/session-request.ts",
+    "supabase/functions/_shared/session/session-store.queries.ts",
+    "supabase/functions/_shared/session/session-verify.ts",
+    "supabase/functions/_shared/session/session-domain.ts",
+    "supabase/functions/_shared/session/session-settings.ts",
+    "supabase/functions/_shared/session/dpop-crypto.ts",
+    "supabase/functions/auth-session/index.ts",
+    "supabase/functions/auth-session/session.test.ts",
+    "src/features/auth-rebuild/data-source/__tests__/data-access-edge-parity.test.ts",
+    "src/features/auth-rebuild/domain/cutover-flags.ts",
+    "src/features/auth-rebuild/data-source/__tests__/create-policy.test.ts",
+    "src/features/auth-rebuild/data-source/__tests__/device-key.test.ts",
+    "src/features/auth-rebuild/data-source/__tests__/dpop-crypto.test.ts",
+    "src/features/auth-rebuild/data-source/__tests__/edge-parity.test.ts"
+  ],
+  "matrix": {
+    "files": 19,
+    "questions": 4,
+    "cells": 76,
+    "findings": 3,
+    "note": "19 changed code files x 4 questions. Fresh-context subagent (general-purpose, dispatched by judge-arch) surfaced 3 findings (0 high, 1 med, 2 low); ALL fixed in this same change and re-verified. Post-remediation every cell is cleared or n/a with evidence. The 4 _shared/session files session-verify/session-domain/session-settings/dpop-crypto are a pure git mv (byte-identical, diff shows R100) -- n/a, no content change; their content was cleared in the 2026-12-13 05a-ii review. The 4 src __tests__ files create-policy/device-key/dpop-crypto/edge-parity changed import paths only (auth-session/ -> _shared/session/), no logic -- n/a. The auth-data edge kernel (data-access.ts) is a deliberate Deno-clean MIRROR of domain/data-access kept in lockstep by data-access-edge-parity.test.ts (ADR 20261207) -- mirror != ownership violation.",
+    "questions_detail": {
+      "boundary": "auth-data/index.ts handler is thin: verify (shared verifier) -> decideDataAccess (kernel) -> respond; no authorization logic inlined. M1 (nonce-handshake rotation duplicated in the handler) FIXED by extracting rotateSessionNonce to the shared module.",
+      "ownership": "auth-data writes only via store.writeSessionState -- the session store's public front door, the ONE owner of auth_sessions (no second writer, no table reach). The nonce write is the same owner's method both planes call. cleared.",
+      "dependency": "grep battery over auth-data + _shared/session: no src/ import, no ../auth-session/ sibling-internal import, no web globals in pure modules. auth-data composes only _shared. cleared.",
+      "error-handling": "fail-safe (ADR 20261106) preserved in auth-data: transient -> cannot_verify 503 (hold/retry) never a sign-out; terminal only on positive revoke/expiry/unknown; parseJsonBody catch rethrows the typed Response or reports 400; replay fails closed in the shared store. L2 (shared store hardcoded fn:auth-session in its failure audit) FIXED by threading ownerFn. L3 (narrow-db fail-closed guarantee untested) FIXED by narrow-db.test.ts."
+    }
+  },
+  "grep_battery": [
+    "grep -rnE 'from \"(\\.\\./)+(src|auth-session)|@/' supabase/functions/auth-data supabase/functions/_shared/session -> NONE (no src/ import, no sibling-internal import). CLEAN.",
+    "grep -nE 'SUPABASE_SERVICE_ROLE_KEY|Access-Control-Allow-Origin|new Response\\(\\s*JSON' supabase/functions/auth-data/index.ts -> NONE (composes shared jsonResponse/handleCors/getAdminClient; never service_role). CLEAN.",
+    "grep -rn 'resolveNarrowDataUrl' supabase src -> only the internal call in narrow-db + its new test; no service-role fallback path. CLEAN.",
+    "behavior-preservation (auth-session refactor): old TERMINAL set {session_revoked,session_expired,session_unknown} == session-request.ts TERMINAL_REASONS; old if-chain == switch(classifyVerifyFailure) (nonce->issueNonceChallenge, terminal->onTerminal, retryable->dpop_failed 400); cannot_verify still early-returns 503. Identical; 8/8 AUTH-SESSION deno tests pass unchanged."
+  ],
+  "findings": [
+    {
+      "id": "M1",
+      "question": "boundary",
+      "severity": "med",
+      "file": "supabase/functions/auth-data/index.ts",
+      "summary": "The DPoP nonce-rotation handshake (generateNonce -> parseReference -> store.writeSessionState{nonce,nonceAtMs,idleExpiresAtMs:null}) was duplicated inline in auth-data/index.ts (case 'nonce') AND auth-session/index.ts (issueNonceChallenge). Drift #1 (rewrite code that already exists) -- and it contradicts this change's own thesis (Option A extracts shared verify logic precisely to prevent two drifting copies): the slice shared classifyVerifyFailure/buildVerifyDeps/readReferenceCookie/expectedHtu but left the nonce rotation inline in both. A later change to one copy (idle cap, write semantics, added audit) silently diverges the data plane from the session plane.",
+      "evidence": "auth-data/index.ts case 'nonce' byte-comparable to auth-session/index.ts issueNonceChallenge; both call store.writeSessionState with the same handshake shape.",
+      "resolution": "FIXED this change: extracted rotateSessionNonce(store, reference): Promise<string> into _shared/session/session-request.ts (the shared rotation, not the response); both handlers call it then build their own respond(). generateNonce/parseReference imports removed from auth-data/index.ts. Re-verified: deno check exit 0, 21/21 deno tests, arch-gate PASS."
+    },
+    {
+      "id": "L2",
+      "question": "error-handling",
+      "severity": "low",
+      "file": "supabase/functions/_shared/session/session-store.queries.ts",
+      "summary": "writeSessionState hardcoded fn:'auth-session' in both of its best-effort write-failure audit events. Now that the store is shared across both planes, a nonce-write failure triggered by an auth-data request would be reported under fn:'auth-session', sending on-call tracing to the wrong function. The catch correctly REPORTS (good), but to the wrong identity.",
+      "evidence": "two literal fn:'auth-session' in the moved session-store.queries.ts writeSessionState; caller auth-data/index.ts now reaches them.",
+      "resolution": "FIXED this change: createSessionStoreQueries(admin, ownerFn = 'auth-session') threads the owning function; both audit events use ownerFn; auth-data passes FN ('auth-data'). Default preserves auth-session + existing test callers unchanged (8/8 session tests pass)."
+    },
+    {
+      "id": "L3",
+      "question": "over-engineering",
+      "severity": "low",
+      "file": "supabase/functions/auth-data/narrow-db.ts",
+      "summary": "The narrow-role seam's live effect today is only an audit label (auth_data_reach_deferred vs auth_data_reach_unprovisioned, both converging on the same 503), and its fail-closed guarantee ('reachable only via the narrow role; refuse, never fall back to a broader credential, when absent') was asserted by the ADR but enforced by no executable test -- a later edit could add a service-role reach without reding anything.",
+      "evidence": "narrow-db.ts exports resolveNarrowDataUrl/dataReachProvisioned used only internally; both audit branches return 503 data_unavailable.",
+      "resolution": "FIXED this change: added narrow-db.test.ts (3 Deno tests, wired into ci.yml) asserting the fail-closed contract -- unset or empty AUTH_SVC_DB_URL -> null + not provisioned; a set URL -> returned verbatim + provisioned, with no broader-credential substitution. Upgrades the guarantee from documented to proven. The seam is retained as the single named anchor for the data-plane credential (ADR pattern-selector record)."
+    }
+  ],
+  "advisories_fixed": [
+    "M1 (nonce-rotation handshake extracted to shared rotateSessionNonce; one copy across both planes)",
+    "L2 (shared store threads ownerFn so auth-data write failures trace to auth-data)",
+    "L3 (narrow-db fail-closed guarantee now proven by narrow-db.test.ts)"
+  ],
+  "mechanical_gate": "node scripts/ci/arch-gate.mjs --changed -> PASS, 23 changed files scanned (incl. all new auth-data/* after git add), 0 violations, exit 0 (re-run after remediation).",
+  "other_gates": "deno check (DENO_NO_PACKAGE_JSON=1) on auth-session/index.ts + auth-data/index.ts exit 0 each; deno test auth-data/data-access + auth-data/narrow-db + auth-session/session 21/21 passed; vitest data-source + domain/data-access + cutover-flags 9 files/89 tests passed; check-bdd-runner 35 features reconciled + datastore in sync; check-auth-requirement-traceability OK (168 executable @auth scenarios owner-id/foundation; the 2 new @owasp:jwt scenarios @pending, exempt). All 2027-01-01.",
+  "review_mode": "fresh-context subagent (general-purpose) dispatched by judge-arch over all 19 changed/new code files x 4 questions + the new auth-data/* files read directly, grep battery run; 3 findings then remediated in-context and re-verified (arch-gate + deno + vitest re-run green).",
+  "verdict": "PASS after remediation -- 3 findings (0 high, 1 med, 2 low); M1/L2/L3 all fixed in this change and re-verified. Matrix clean post-fix."
+}
