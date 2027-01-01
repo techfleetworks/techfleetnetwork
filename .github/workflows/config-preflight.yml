@@ -84,6 +84,41 @@ jobs:
           fi
           exit $fail
 
+      - name: Auth config — session caps never cut off an active member (ADR-0074)
+        if: steps.guard.outputs.present == 'true'
+        env:
+          MGMT: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          cfg=$(curl -sf -H "Authorization: Bearer $MGMT" \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/auth")
+          echo "--- session-related auth config (source of truth: Supabase dashboard) ---"
+          echo "$cfg" | jq '{jwt_exp, refresh_token_rotation_enabled, security_refresh_token_reuse_interval, sessions_timebox, sessions_inactivity_timeout, sessions_single_per_user}'
+          timebox=$(echo "$cfg" | jq -r '.sessions_timebox // "null"')
+          inactivity=$(echo "$cfg" | jq -r '.sessions_inactivity_timeout // "null"')
+          jwt_exp=$(echo "$cfg" | jq -r '.jwt_exp // "null"')
+          # Policy (ADR-0074): the CLIENT owns idle logout (ADR-0049 — 60-min idle + 7-day backstop).
+          # The SERVER session caps must never sign out an ACTIVELY-working member:
+          #   - sessions_timebox: OFF (null/0) or >= 7 days (604800s). A shorter absolute cap logs a
+          #     working member out mid-session regardless of activity — the 2026-09-18 incident.
+          #   - sessions_inactivity_timeout: OFF (null/0) or >= 3600s (>= the client idle window), so
+          #     the client's warned idle path always fires first.
+          FLOOR_TIMEBOX=604800
+          FLOOR_INACTIVITY=3600
+          fail=0
+          if [ "$timebox" != "null" ] && [ "$timebox" != "0" ] && [ "$timebox" -lt "$FLOOR_TIMEBOX" ]; then
+            echo "::error::sessions_timebox=${timebox}s is a HARD absolute cap below 7 days — it signs out active members mid-work (the 2026-09-18 incident). In Supabase -> Authentication -> Sessions set 'Time-box user sessions' to OFF, or >= ${FLOOR_TIMEBOX}s."
+            fail=1
+          fi
+          if [ "$inactivity" != "null" ] && [ "$inactivity" != "0" ] && [ "$inactivity" -lt "$FLOOR_INACTIVITY" ]; then
+            echo "::error::sessions_inactivity_timeout=${inactivity}s is below the client idle window (${FLOOR_INACTIVITY}s) — the server can end a session before the client's warned idle path. Set 'Inactivity timeout' OFF, or >= ${FLOOR_INACTIVITY}s."
+            fail=1
+          fi
+          if [ "$jwt_exp" != "null" ] && [ "$jwt_exp" -lt 1800 ]; then
+            echo "::warning::jwt_exp=${jwt_exp}s is short; if a token refresh ever fails the session ends within that window. Fine WITH working auto-refresh, but consider >= 3600s."
+          fi
+          if [ "$fail" -eq 0 ]; then echo "Session caps OK — no server cap can cut off an active member."; fi
+          exit $fail
+
       # Live grant + function-privilege reconciliation (ADR 20261209; Feature 1.1 TR-6 / SPK-3 /
       # AUTH-BDD-0442). This is the privilege half ADR-0036's schema-presence gate leaves unverified:
       # it derives the reviewed grant/lockdown rule sets from the committed migrations and compares them
