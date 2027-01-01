@@ -51,12 +51,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "dry-run = preview pending only · push = apply pending to prod · bootstrap-ledger = ONE-TIME: mark all current migrations applied · repair = mark SPECIFIC versions applied (targeted; for a migration applied out-of-band)"
+        description: "dry-run = preview pending only · push = apply pending to prod · bootstrap-ledger = ONE-TIME: mark all current migrations applied · repair = mark SPECIFIC versions applied (for a migration applied out-of-band) · repair-revert = mark SPECIFIC versions reverted (drop a stale ledger row whose file no longer exists, e.g. after a migration was renumbered)"
         type: choice
-        options: [dry-run, push, bootstrap-ledger, repair]
+        options: [dry-run, push, bootstrap-ledger, repair, repair-revert]
         default: dry-run
       versions:
-        description: "repair mode only: space-separated migration versions to mark applied, e.g. 20261126090000 20261126091000"
+        description: "repair / repair-revert modes only: space-separated migration versions to mark applied (repair) or reverted (repair-revert), e.g. 20261126090000 20261126091000"
         type: string
         default: ""
 
@@ -90,7 +90,7 @@ jobs:
           fetch-depth: 0
 
       - name: Guard — dispatched ref is NOT diverged from origin/main (prevents reverse drift)
-        if: ${{ inputs.mode == 'push' || inputs.mode == 'bootstrap-ledger' || inputs.mode == 'repair' }}
+        if: ${{ inputs.mode == 'push' || inputs.mode == 'bootstrap-ledger' || inputs.mode == 'repair' || inputs.mode == 'repair-revert' }}
         run: |
           set -euo pipefail
           # A pre-merge apply writes the branch's migrations into prod's ledger. If that branch is
@@ -196,6 +196,53 @@ jobs:
           # shellcheck disable=SC2086  # word-splitting is intended: multiple version args
           supabase migration repair --status applied ${VERSIONS}
           echo "Verifying (expect: no pending migrations)…"
+          supabase db push --dry-run
+
+      - name: Repair ledger — mark specific versions reverted (drop a stale/orphan ledger row)
+        if: ${{ inputs.mode == 'repair-revert' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          VERSIONS: ${{ inputs.versions }}
+        run: |
+          set -euo pipefail
+          # Mark only the SPECIFIED versions REVERTED — removes a ledger row whose migration FILE no
+          # longer exists in supabase/migrations (an orphan), so `db push` stops failing with
+          # "Remote migration versions not found in local migrations directory". This is Supabase's own
+          # prescribed fix for that error. It happens when an already-applied migration is renumbered:
+          # prod's ledger still names the old version, which no file matches. `reverted` DELETEs the
+          # ledger row only — it does NOT drop any schema object the migration created (idempotent
+          # migrations re-assert those on the next push). ONLY revert a version that is NOT present in
+          # supabase/migrations (a true orphan); reverting a live version would re-apply it. Passed via
+          # env (not inline) so the input cannot inject shell.
+          if [ -z "${VERSIONS// /}" ]; then
+            echo "::error::repair-revert mode requires a non-empty 'versions' input (space-separated migration versions)."
+            exit 1
+          fi
+          # Disable pathname expansion BEFORE splitting so a literal * cannot glob to filenames, then
+          # reject any token that is not a bare migration version (digits only), AND refuse to revert a
+          # version that still has a file in supabase/migrations (that would be a live migration, not an
+          # orphan — reverting it would silently re-run it on the next push). The file-exists test uses
+          # `find -name` (find's OWN matcher, not a shell glob) so it works correctly under `set -f`
+          # (noglob): a shell glob like ls supabase/migrations/${v}_*.sql would be left UNexpanded here
+          # and match nothing, making the guard fail open. `$v` is already validated digits-only above.
+          set -f
+          for v in ${VERSIONS}; do
+            case "$v" in
+              "" | *[!0-9]*)
+                echo "::error::invalid version token '$v' — migration versions are digits only (e.g. 20261214140000)."
+                exit 1
+                ;;
+            esac
+            if [ -n "$(find supabase/migrations -maxdepth 1 -name "${v}_*.sql" -print -quit)" ]; then
+              echo "::error::version '$v' still has a migration file in supabase/migrations — it is live, not an orphan. repair-revert only clears versions whose file is gone."
+              exit 1
+            fi
+          done
+          echo "Reverting orphan ledger row(s): ${VERSIONS}"
+          # shellcheck disable=SC2086  # word-splitting is intended: multiple version args
+          supabase migration repair --status reverted ${VERSIONS}
+          echo "Verifying ledger is consistent (db push --dry-run must now succeed; it may list migrations still to apply)…"
           supabase db push --dry-run
 
       # NOTE: this logs the pending set; it is NOT a gate — a non-zero diff does not stop the apply,
