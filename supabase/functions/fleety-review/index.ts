@@ -12,7 +12,8 @@ import {
   parseUsage,
   startFleetyTrace,
 } from "../_shared/observability/braintrust.ts";
-import { fetchMaterialText } from "../_shared/material-fetch.ts";
+import { fetchMaterialText, FigmaAuthError } from "../_shared/material-fetch.ts";
+import { emitFigmaTokenAlert, FIGMA_REVIEW_UNAVAILABLE_MESSAGE } from "../_shared/figma-health.ts";
 import { htmlToPlainText } from "../_shared/html-to-text.ts";
 import { US_INFERENCE_PROVIDERS } from "../_shared/llm/port.ts";
 import {
@@ -123,7 +124,18 @@ serve(
       } else {
         // Shared fetcher: SSRF-guarded + bounded, and routes Figma links to the Figma REST API
         // (a plain fetch of a figma.com URL returns the app's JS bundle, not the design).
-        materialText = capMaterial(await fetchMaterialText(material.value));
+        try {
+          materialText = capMaterial(await fetchMaterialText(material.value));
+        } catch (e) {
+          // Our Figma token is dead (tal-9000) — distinct from a board the member didn't share. Fire
+          // ONE loud ops alert and tell the member honestly it's on our end, with a path that works
+          // right now. `admin` is in scope here, so the alert goes out before we return.
+          if (e instanceof FigmaAuthError) {
+            await emitFigmaTokenAlert(admin, { surface: "fleety-review", status: e.status });
+            return json({ error: FIGMA_REVIEW_UNAVAILABLE_MESSAGE }, 503);
+          }
+          throw e; // SSRF / "figma:" guidance / transient → handled by the outer catch
+        }
       }
 
       const { system, user: userMsg } = buildReviewPrompt({

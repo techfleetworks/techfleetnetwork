@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-18",
+  "ref": "fix/fleety-figma-token-resilience (vs origin/main)",
+  "scope": "tal-9000 -- Fleety's Figma PAT expired, so deliverable-review board reads failed. The old failure was indistinguishable from 'member didn't share the board' (members were told to fix sharing, ops got no signal, other unreadable links dead-ended). This change makes a dead Figma token a first-class, typed, LOUD, HONEST condition, told apart from a board the token genuinely can't see, and makes any unreadable deliverable a nudge not a dead end. New type FigmaAuthError (figma.ts, 401 or invalid-token-403, not retried); new shared owner _shared/figma-health.ts (honest note, ops alert via record_event->ops_events, token-only /v1/me liveness, single getFigmaToken); both review surfaces (fleety-review, techfleet-chat) emit one ops alert + an honest 'it's on our end' message, never blaming sharing; environment-readiness probes liveness proactively; fleety-review softens a non-allow-listed host into paste-guidance without weakening the SSRF boundary. Rotating the token is the owner's operational step (code cannot mint one); the code makes the outage loud + honest, not silent.",
+  "files": [
+    "supabase/functions/handoff-produce/figma.ts",
+    "supabase/functions/_shared/figma-health.ts",
+    "supabase/functions/_shared/material-fetch.ts",
+    "supabase/functions/fleety-review/index.ts",
+    "supabase/functions/fleety-review/lib.ts",
+    "supabase/functions/techfleet-chat/index.ts",
+    "supabase/functions/techfleet-chat/material-frame.ts",
+    "supabase/functions/environment-readiness/index.ts"
+  ],
+  "matrix": {
+    "files": 8,
+    "questions": 4,
+    "cells": 32,
+    "findings": 0,
+    "note": "8 changed code files x 4 questions = 32 cells, all cleared or n/a with evidence (fresh-context subagent review). The non-code artifacts (docs/adr/20261218-fleety-figma-token-resilience.md, supabase/functions/_shared/figma-extract.feature @pending scenarios, the 5 updated/new *.test.ts, .github/workflows/ci.yml edge-test registration) are an ADR, a committed @pending spec, the executable proofs, and the test wiring -- read for consistency, no matrix row required.",
+    "questions_detail": {
+      "boundary": "The 401/invalid-token-403 classification sits in the shared Figma client where the HTTP status is known (figma.ts figmaGet), not in handlers. figma-health.ts is the single owner of token liveness + member messages + the ops alert. material-frame.ts keeps remedy selection in-module (pure, not welded into Deno.serve). Handlers stay thin: validate -> typed branch -> alert + response. No business rule leaked into a route handler or UI.",
+      "ownership": "The ops alert goes through record_event(p_sink:'ops_events', p_severity:'error') ONLY -- never a direct ops_events insert (ADR-0060 / arch-gate ops_events rule, which INCLUDES _shared/**). getFigmaToken is the single reader of the FLEETY_FIGMA_TOKEN||FIGMA_TOKEN precedence (material-fetch.ts now delegates to it). FigmaAuthError has ONE class identity: material-fetch.ts re-exports it from figma.ts (export { FigmaAuthError } from ...), so `e instanceof FigmaAuthError` in both review surfaces matches what figmaGet throws.",
+      "dependency": "Grep battery clean: no inbound request/response/session/cookie/window/document/localStorage in the shared/business code -- the only res.* hits are OUTBOUND fetch Response reads (res.status/.text/.headers). figma-health.ts takes a STRUCTURAL EventRecorder type (no supabase-js drag-in). No module reaches into another's internals; shared logic is imported through its public surface.",
+      "error-handling": "Every failure path recovers/retries/reports, none swallows. FigmaAuthError is thrown typed and EXCLUDED from the figmaGet retry loop (a dead token won't heal). emitFigmaTokenAlert is best-effort REPORT: it console.errors on both the rpc-error branch and a thrown rpc and NEVER rethrows, so a failed alert can't break the member turn. checkFigmaTokenLive never throws (status 0 on network error, distinguishable from 401/403) and clears its timer in finally. fleety-review recovers+reports (alert + honest 503); techfleet-chat flags + log.error + single emit; the anti-fabrication gotAnyText guard is preserved."
+    }
+  },
+  "grep_battery": [
+    "rg -ni '\\b(request|response|session|cookie|req\\.|res\\.|window|document|localStorage|headers\\.get)\\b' over figma-health.ts / figma.ts / material-fetch.ts / fleety-review/lib.ts -> all hits are outbound-fetch res.status/.text/.headers or prose in comments; NO inbound request/session/cookie leaked into shared/business code. CLEAN.",
+    "rg -n 'catch\\s*\\{\\s*\\}' over the 8 changed files -> No matches. No empty catches. CLEAN.",
+    "rg -n 'return null|return false|\\.catch\\(\\s*\\(\\)\\s*=>' over the 8 changed files -> hits are pre-existing unchanged lines (figma.ts retry-after parser, techfleet-chat null-guards) plus the INTENTIONAL body-drain res.text().catch(()=>\"\") in checkFigmaTokenLive; none are swallowed figma failures in the changed error paths. CLEAN.",
+    "instanceof identity: material-fetch.ts does `export { FigmaAuthError } from \"../handoff-produce/figma.ts\"` (same class, not a copy); verified e instanceof FigmaAuthError in both surfaces matches what figmaGet throws. CLEAN.",
+    "record_event shape: figma-health.ts emits via recorder.rpc('record_event', { p_sink:'ops_events', p_kind:'fleety_figma_token_invalid', p_severity:'error', p_payload:{...} }) -- matches migration 20261207120100 (7-arg, p_actor defaults NULL, severity in info|warn|error). No direct insert. CLEAN."
+  ],
+  "findings": [],
+  "advisories_noted": [
+    "Alert cardinality: one ops_events error event per affected turn, no dedup -- intended 'loud'; symptom aggregation is an alerting-config concern, not a code fix.",
+    "handoff-produce/pipeline.ts:376 still reads FIGMA_TOKEN inline (hand-off path, out of this diff; legitimately uses only the base token). Pre-existing, out of scope.",
+    "403-expired edge: an expired PAT returning 403 with a body NOT matching INVALID_TOKEN_BODY falls to board-not-shared guidance; 401 is the dominant, unambiguously-handled dead-PAT signal (observed on the real token), and the readiness probe / next 401 still surfaces it -- residual risk low.",
+    "These functions build their service-role client inline rather than via _shared/admin-client.ts (scoped CLAUDE.md preference) -- pre-existing lines (fleety-review/index.ts:112, techfleet-chat/index.ts:736), not introduced here."
+  ],
+  "mechanical_gate": "npm run check:architecture (node scripts/ci/arch-gate.mjs --changed) -> PASS, 13 changed file(s) scanned, 0 violations (28 waived), exit 0.",
+  "other_gates": "deno check (fleety-review, techfleet-chat, environment-readiness, handoff-produce index + _shared/figma-health.ts) all exit 0. deno test: the 5 touched/new edge test files 41/41 pass; full handoff-produce dir 81/81 pass (figma.ts is shared). eslint (npm run lint rules) on the 8 changed source files: 0 errors (warnings only, all pre-existing except a detect-unsafe-regex that was removed by rewriting INVALID_TOKEN_BODY to literal-space, linear-time form). The 3 proof test files (figma-health.test.ts, fleety-review/lib.test.ts, techfleet-chat/material-frame.test.ts) were registered into the ci.yml edge-unit gate so the proofs actually run in CI. features/bdd-index.json is a generated-not-committed artifact (ADR 20261213); emit-bdd-index parses the 5 new @pending scenarios (figma-extract.feature 9->14).",
+  "review_mode": "fresh-context subagent (general-purpose) dispatched by judge-arch over all 8 changed code files x 4 questions; dependency grep battery run; every change-specific risk (401/403 classification keeps board-not-shared on the share path; ops alert via record_event; emit is report-not-swallow; no token leak; readiness doesn't flip core ok; ourSideFigmaOutage correctly scoped) verified CONFIRMED. 0 findings.",
+  "verdict": "PASS -- full 8x4 matrix observed clean, 0 findings, nothing to waive. Honest limit: verdicts are static-read + grep + local deno test 'observed' on the working tree 2026-12-18; the end-to-end guarantee that reads resume is 'not-assessed' and correctly deferred to the owner rotating FIGMA_TOKEN (code cannot mint a token). The dead-token diagnosis is 'proven' on the local .env copy (Figma /v1/me -> 401); the prod secret could not be read from here (project not linked), so 'prod uses the same expired token' is 'inferred' from the exact symptom match."
+}

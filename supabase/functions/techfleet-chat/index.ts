@@ -16,7 +16,12 @@ import {
   extractSourceUrls,
   NO_KNOWLEDGE_DIRECTIVE,
 } from "./prompt.ts";
-import { extractRecentAllowedUrls, fetchMaterialText } from "../_shared/material-fetch.ts";
+import {
+  extractRecentAllowedUrls,
+  fetchMaterialText,
+  FigmaAuthError,
+} from "../_shared/material-fetch.ts";
+import { emitFigmaTokenAlert, FIGMA_AUTH_FAILURE_NOTE } from "../_shared/figma-health.ts";
 // OWASP LLM01: the ONE owner of prompt-injection detection (ADR 20261106). Never hand-rolled
 // per-call — a second copy drifts from the one that is tested. Enforced by
 // scripts/ci/check-single-prompt-injection-owner.mjs.
@@ -882,6 +887,10 @@ serve(
         // hallucination incident: a member sent only a link the token can't access, the fetch
         // failed, and the model invented an entire deliverable critique from thin air).
         let gotAnyText = false;
+        // Track WHY nothing was readable so the frame can give the HONEST remedy. A dead Figma token
+        // (tal-9000) is on OUR end; any other failure (SSRF-blocked, board-not-shared, empty) is not.
+        let figmaAuthFailed = false;
+        let otherFailure = false;
         for (const url of materialUrls) {
           try {
             const text = (await fetchMaterialText(url)).slice(0, 40_000);
@@ -889,22 +898,36 @@ serve(
               gotAnyText = true;
               parts.push(`--- Shared link: ${url} ---\n${text}`);
             } else {
+              otherFailure = true;
               parts.push(
                 `--- Shared link: ${url} (opened, but no readable text could be extracted) ---`
               );
             }
           } catch (e) {
-            // Surface our own safe, user-facing Figma guidance verbatim (e.g. "reading Figma isn't
-            // enabled — paste the content" or "share the board with the integration"); collapse
-            // everything else to a generic reason so no internals leak.
-            const msg = e instanceof Error ? e.message : "";
-            const why = /^SSRF:/.test(msg)
-              ? "not an allowed source"
-              : /^figma:/.test(msg)
-                ? msg.replace(/^figma:\s*/, "")
-                : "could not be opened";
-            parts.push(`--- Shared link: ${url} (${why}) ---`);
-            log.warn("material", `material fetch failed [${requestId}]`, { requestId });
+            // Our Figma token is dead (tal-9000) — distinct from a board the member didn't share
+            // (403/404 → the generic note below, which steers them to fix sharing). Flag it so we
+            // alert ops once and tell the member honestly it's on our end — never blame their sharing.
+            if (e instanceof FigmaAuthError) {
+              figmaAuthFailed = true;
+              parts.push(`--- Shared link: ${url} (${FIGMA_AUTH_FAILURE_NOTE}) ---`);
+              log.error("material", `figma token rejected [${requestId}]`, {
+                requestId,
+                status: e.status,
+              });
+            } else {
+              // Surface our own safe, user-facing Figma guidance verbatim (e.g. "reading Figma isn't
+              // enabled — paste the content" or "share the board with the integration"); collapse
+              // everything else to a generic reason so no internals leak.
+              otherFailure = true;
+              const msg = e instanceof Error ? e.message : "";
+              const why = /^SSRF:/.test(msg)
+                ? "not an allowed source"
+                : /^figma:/.test(msg)
+                  ? msg.replace(/^figma:\s*/, "")
+                  : "could not be opened";
+              parts.push(`--- Shared link: ${url} (${why}) ---`);
+              log.warn("material", `material fetch failed [${requestId}]`, { requestId });
+            }
           }
         }
         if (hasAttachment) {
@@ -913,7 +936,16 @@ serve(
           log.info("material", `reviewing uploaded file [${requestId}]`, { requestId });
         }
 
-        materialContext = frameMaterialContext(parts, gotAnyText);
+        // A dead token must be LOUD: fire ONE ops alert so ops learns the token died the moment a
+        // member is affected (record_event → ops_events; best-effort, never breaks the turn).
+        if (figmaAuthFailed) {
+          await emitFigmaTokenAlert(supabase, { surface: "techfleet-chat", requestId });
+        }
+        // Steer to the honest "it's on our end" remedy ONLY when the dead token is the SOLE reason
+        // nothing was readable — otherwise the generic note (sharing guidance) still applies.
+        materialContext = frameMaterialContext(parts, gotAnyText, {
+          ourSideFigmaOutage: figmaAuthFailed && !gotAnyText && !otherFailure,
+        });
         materialWasReadable = gotAnyText;
         if (!gotAnyText) {
           log.warn("material", `no readable material — anti-fabrication guard [${requestId}]`, {

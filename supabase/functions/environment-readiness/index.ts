@@ -13,6 +13,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { authorizeServiceRoleRequest } from "../_shared/service-role-auth.ts";
 import { withAuditWrapper } from "../_shared/audit.ts";
+import { checkFigmaTokenLive } from "../_shared/figma-health.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,6 +43,9 @@ const SECRETS: Array<{ name: string; category: string; required: boolean }> = [
   // Discord
   { name: "DISCORD_BOT_TOKEN", category: "discord", required: true },
   { name: "DISCORD_GUILD_ID", category: "discord", required: true },
+  // Fleety ↔ Figma (deliverable review reads boards via the Figma REST API). Presence only; the
+  // liveness probe below catches a token that is PRESENT but expired/revoked (tal-9000).
+  { name: "FIGMA_TOKEN", category: "integrations", required: false },
   // Legacy (should be UNSET once fully off Lovable)
   { name: "LOVABLE_API_KEY", category: "legacy", required: false },
 ];
@@ -93,11 +97,30 @@ Deno.serve(
     });
 
     const missingRequired = secrets.filter((s) => s.required && !s.present).map((s) => s.name);
+
+    // Proactive integration liveness — presence alone is a lie for a token that is SET but EXPIRED
+    // (tal-9000). Hit the token-only Figma endpoint so a dead token surfaces HERE, before a member
+    // hits it. Reported separately so it never flips the core `ok` (which is about required secrets).
+    const figma = await checkFigmaTokenLive();
+    const integrations = [
+      {
+        name: "figma",
+        configured: figma.configured,
+        live: figma.configured ? figma.live : null,
+        status: figma.configured ? figma.status : null,
+        note:
+          figma.configured && !figma.live
+            ? "Figma token is set but NOT accepted by Figma (expired/revoked or unreachable) — rotate FIGMA_TOKEN."
+            : null,
+      },
+    ];
+
     return json({
       ok: missingRequired.length === 0,
       email_provider: provider, // non-secret mode flag; should be 'resend'
       missing_required: missingRequired,
       secrets,
+      integrations,
       checked_at: new Date().toISOString(),
     });
   })

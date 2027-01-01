@@ -1,6 +1,8 @@
-import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import {
   collectText,
+  fetchNodesText,
+  FigmaAuthError,
   FigmaResponseTooLarge,
   groupByContainer,
   type FigmaNode,
@@ -8,6 +10,68 @@ import {
   parseFigmaUrl,
   readJsonCapped,
 } from "./figma.ts";
+
+// ── FigmaAuthError: a DEAD token (tal-9000) is classified apart from a board the token can't see ──
+// Stubs fetch (no real network); asserts the no-retry + the 401-vs-403-body disambiguation that keeps
+// "our token expired" (ours to fix) separate from "member didn't share the board" (theirs to fix).
+function stubFetch(status: number, body = ""): { restore: () => void; calls: () => number } {
+  const orig = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = ((_input: string | URL | Request, _init?: RequestInit) => {
+    calls++;
+    return Promise.resolve(new Response(body, { status }));
+  }) as typeof fetch;
+  return {
+    restore: () => {
+      globalThis.fetch = orig;
+    },
+    calls: () => calls,
+  };
+}
+
+Deno.test(
+  "fetchNodesText: HTTP 401 → FigmaAuthError, and it is NOT retried (a dead token won't heal)",
+  async () => {
+    const s = stubFetch(401, "Unauthorized");
+    try {
+      const err = await assertRejects(() => fetchNodesText("KEY123", ["1:2"], "figd_dead"));
+      assert(err instanceof FigmaAuthError, "401 must be a FigmaAuthError");
+      assertEquals((err as FigmaAuthError).status, 401);
+      assertEquals(s.calls(), 1, "auth failure must fail fast — no retry storm");
+    } finally {
+      s.restore();
+    }
+  }
+);
+
+Deno.test("fetchNodesText: a 403 whose body names an invalid token → FigmaAuthError", async () => {
+  const s = stubFetch(403, JSON.stringify({ status: 403, err: "Invalid token" }));
+  try {
+    const err = await assertRejects(() => fetchNodesText("KEY123", ["1:2"], "figd_bad"));
+    assert(err instanceof FigmaAuthError, "an invalid-token 403 must be a FigmaAuthError");
+  } finally {
+    s.restore();
+  }
+});
+
+Deno.test(
+  "fetchNodesText: a 403 for a board the token can't SEE is NOT FigmaAuthError (member shares it)",
+  async () => {
+    const s = stubFetch(
+      403,
+      JSON.stringify({ status: 403, err: "Not allowed to access this file" })
+    );
+    try {
+      const err = await assertRejects(() => fetchNodesText("KEY123", ["1:2"], "figd_ok"));
+      assert(
+        !(err instanceof FigmaAuthError),
+        "board-not-shared 403 must stay the generic path (share-the-board guidance)"
+      );
+    } finally {
+      s.restore();
+    }
+  }
+);
 
 // readJsonCapped is the ADR-0007 ceiling-3 guard: a huge Figma design-file node tree must never be
 // buffered whole (256 MB edge OOM). Under the cap it parses; over it, it aborts the stream + throws.
