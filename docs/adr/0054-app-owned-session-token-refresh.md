@@ -1,6 +1,6 @@
 # ADR 0054 — The app owns access-token refresh, so an active tab is never signed out mid-session
 
-- Status: Accepted
+- Status: Superseded by ADR 20261108-auth-sessions-hardened-c.md (2026-11-08) — hardened C moves the tokens server-side and owns refresh in the auth service, so there is no client-owned refresh to harden. Originally Accepted.
 - Date: 2026-09-21
 - Deciders: TechFleet (owner)
 - Related: `src/features/auth/services/session.service.ts` (`refreshIfExpiringSoon`), `src/hooks/use-session-keepalive.ts`, `src/components/SessionKeepalive.tsx`, `src/features/auth/ports/session.port.ts`, `src/lib/auth/auth-lock-retry.ts` (the Web-Lock recovery this depends on), ADR-0049 (client idle policy — the idle guard that still owns idle logout), `06-auth-flow-lockdown.skill.md`. Skills: `sre-operational-readiness`, `owasp-secure-coding-bdd`.
