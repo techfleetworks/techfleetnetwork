@@ -21,6 +21,7 @@ export const AUTH_CUTOVER_FLAGS = {
   mfa: "auth_two_step",
   session_refresh: "auth_refresh",
   session: "auth_session",
+  data: "auth_data",
 } as const;
 
 export type AuthCutoverFlow = keyof typeof AUTH_CUTOVER_FLAGS;

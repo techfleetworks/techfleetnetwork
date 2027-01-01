@@ -56,6 +56,7 @@ would break existing links). Reference a legacy ADR as `ADR-NNNN`, a date ADR as
 | [20261110](20261110-db-test-start-retry.md)                       | Retry `supabase start` in db-test so a transient 502 can't false-page main              | Accepted           |
 | [20261126](20261126-gated-prod-migration-apply.md)                | Apply migrations to prod as a reviewer-gated, pre-merge pipeline step (supersedes 0045) | Accepted           |
 | [20261231](20261231-apply-workflow-repair-revert-mode.md)         | Add a `repair-revert` mode to the prod migration applier (clears an orphan ledger row)  | Accepted           |
+| [20270101](20270101-auth-rebuild-data-proxy-endpoint.md)          | Auth rebuild 05b-ii: inert BFF data-proxy endpoint on a shared session verifier + JWT posture | Accepted           |
 
 The first block of ADRs covers the **Hand-Off Production System + SPF data-layer migration** work
 (0008 to 0012 exist in this directory as well). **0015** is the design-system ADR (MUI-owned layer).

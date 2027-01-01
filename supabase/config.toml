@@ -363,3 +363,10 @@ project_id = "pzvqxdgoztbfikfuifix"
     # the browser holds no bearer token (D-43/ADR 20261118). So the platform JWT gate is OFF and the
     # function authenticates every request itself. Inert until the auth_session cutover flag ramps.
     verify_jwt = false
+
+  [functions.auth-data]
+    # The BFF data proxy (ADR 20261214, PR 05b-ii). Like auth-session it does its OWN auth (opaque
+    # __Host- reference + DPoP proof) and trusts NO platform/bearer JWT, so the platform JWT gate is OFF
+    # (a forged/absent JWT cannot short-circuit the in-code verify). Inert until the auth_data cutover
+    # flag ramps; fail-closed even then (empty policy, no narrow-role secret).
+    verify_jwt = false

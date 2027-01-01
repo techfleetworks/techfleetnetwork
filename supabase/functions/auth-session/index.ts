@@ -32,52 +32,39 @@ import { requireAuthenticatedRequest } from "../_shared/request-auth.ts";
 import { flagEnabled, type FeatureFlagClient } from "../_shared/feature-flags.ts";
 import { handleCors, jsonResponse, parseJsonBody } from "../_shared/http.ts";
 import { withAuditWrapper, auditEdgeEvent, type AuditedRequestContext } from "../_shared/audit.ts";
-import { createSessionStoreQueries } from "./session-store.queries.ts";
+import { createSessionStoreQueries } from "../_shared/session/session-store.queries.ts";
 import {
   verifySessionEdge,
   decideCreateEdge,
-  type VerifySessionDeps,
   type CreateSessionDeps,
   type VerifyFailure,
-} from "./session-verify.ts";
+} from "../_shared/session/session-verify.ts";
+import {
+  readReferenceCookie,
+  expectedHtu,
+  buildVerifyDeps,
+  classifyVerifyFailure,
+  rotateSessionNonce,
+} from "../_shared/session/session-request.ts";
 import {
   decodeAndVerify,
   hashSecret,
   generateNonce,
   generateReferenceParts,
-} from "./dpop-crypto.ts";
-import { EDGE_DPOP_SETTINGS } from "./session-settings.ts";
+} from "../_shared/session/dpop-crypto.ts";
+import { EDGE_DPOP_SETTINGS } from "../_shared/session/session-settings.ts";
 import {
   AUTH_SESSION_FLAG_KEY,
-  REFERENCE_COOKIE_NAME,
   buildReferenceCookie,
   clearReferenceCookie,
   formatReference,
   parseReference,
   type SessionAudience,
-} from "./session-domain.ts";
+} from "../_shared/session/session-domain.ts";
 
 const FN = "auth-session";
 const DPOP_HEADER = "DPoP";
 const NONCE_HEADER = "DPoP-Nonce";
-
-/** The request URI the DPoP proof's `htu` must match: scheme+host+path, no query/fragment (RFC 9449 §4.2). */
-function expectedHtu(req: Request): string {
-  const u = new URL(req.url);
-  return `${u.origin}${u.pathname}`;
-}
-
-/** Read the opaque session reference from the `__Host-` cookie, or null if absent. */
-function readReferenceCookie(req: Request): string | null {
-  const header = req.headers.get("Cookie");
-  if (!header) return null;
-  for (const part of header.split(";")) {
-    const eq = part.indexOf("=");
-    if (eq <= 0) continue;
-    if (part.slice(0, eq).trim() === REFERENCE_COOKIE_NAME) return part.slice(eq + 1).trim();
-  }
-  return null;
-}
 
 interface ResponseExtras {
   cookie?: string;
@@ -102,18 +89,6 @@ function respond(body: unknown, status: number, extras: ResponseExtras = {}): Re
   return res;
 }
 
-/** The DPoP verify deps, built once per request from the registry-mirrored settings + the admin store. */
-function verifyDeps(store: ReturnType<typeof createSessionStoreQueries>): VerifySessionDeps {
-  return {
-    store,
-    dpop: { decodeAndVerify, hashSecret },
-    nowMs: () => Date.now(),
-    clockSkewMs: EDGE_DPOP_SETTINGS.proofClockSkewMs,
-    proofMaxAgeMs: EDGE_DPOP_SETTINGS.proofMaxAgeMs,
-    nonceLifetimeMs: EDGE_DPOP_SETTINGS.nonceLifetimeMs,
-  };
-}
-
 function createDeps(store: ReturnType<typeof createSessionStoreQueries>): CreateSessionDeps {
   return {
     store,
@@ -124,9 +99,6 @@ function createDeps(store: ReturnType<typeof createSessionStoreQueries>): Create
   };
 }
 
-/** Terminal refusals (the client re-authenticates): a positive revocation / expiry / unknown reference. */
-const TERMINAL = new Set(["session_revoked", "session_expired", "session_unknown"]);
-
 /**
  * Issue (or re-issue) a fresh server nonce and return the RFC 9449 §8 handshake 401 so the client can
  * retry. A nonce-only best-effort write (no idle advance: the request did not verify). Shared by verify and
@@ -136,15 +108,7 @@ async function issueNonceChallenge(
   store: ReturnType<typeof createSessionStoreQueries>,
   reference: string | null
 ): Promise<Response> {
-  const freshNonce = generateNonce();
-  const parsed = parseReference(reference);
-  if (parsed.ok) {
-    await store.writeSessionState(parsed.value.lookupId, {
-      nonce: freshNonce,
-      nonceAtMs: Date.now(),
-      idleExpiresAtMs: null,
-    });
-  }
+  const freshNonce = await rotateSessionNonce(store, reference);
   return respond({ error: "use_dpop_nonce" }, 401, {
     nonce: freshNonce,
     wwwAuthenticate: 'DPoP error="use_dpop_nonce"',
@@ -165,10 +129,15 @@ async function respondToVerifyFailure(
 ): Promise<Response> {
   if (failure.kind === "cannot_verify") return respond({ error: "cannot_verify" }, 503);
   const reason = failure.reason;
-  if (reason === "dpop_nonce_required") return issueNonceChallenge(store, reference);
-  if (TERMINAL.has(reason)) return onTerminal(reason);
-  // dpop_invalid_proof / dpop_key_mismatch / dpop_replay: retryable (re-create or re-mint the proof).
-  return respond({ error: "dpop_failed", reason }, 400);
+  switch (classifyVerifyFailure(failure)) {
+    case "nonce":
+      return issueNonceChallenge(store, reference);
+    case "terminal":
+      return onTerminal(reason);
+    default:
+      // dpop_invalid_proof / dpop_key_mismatch / dpop_replay: retryable (re-create or re-mint the proof).
+      return respond({ error: "dpop_failed", reason }, 400);
+  }
 }
 
 async function handleCreate(
@@ -256,7 +225,7 @@ async function handleVerify(
   store: ReturnType<typeof createSessionStoreQueries>
 ): Promise<Response> {
   const reference = readReferenceCookie(req);
-  const deps = verifyDeps(store);
+  const deps = buildVerifyDeps(store);
   const result = await verifySessionEdge(deps, {
     reference,
     proof: req.headers.get(DPOP_HEADER),
@@ -307,7 +276,7 @@ async function handleRevoke(
   // Prove possession before revoking: a full verify (cookie + DPoP proof). A stolen cookie alone cannot
   // revoke, and a nonce-less request gets the normal handshake.
   const reference = readReferenceCookie(req);
-  const result = await verifySessionEdge(verifyDeps(store), {
+  const result = await verifySessionEdge(buildVerifyDeps(store), {
     reference,
     proof: req.headers.get(DPOP_HEADER),
     method: req.method,

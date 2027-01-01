@@ -2,7 +2,7 @@
  * @security create/mint policy (judge-arch PR 05a-ii F2) — executable coverage for the session-MINT path.
  *
  * The verify path is proven by the parity battery; the mint path is the other security-critical half and
- * had none. `decideCreateEdge` is the extracted mint kernel (supabase/functions/auth-session/session-verify),
+ * had none. `decideCreateEdge` is the extracted mint kernel (supabase/functions/_shared/session/session-verify),
  * so these invariants are PINNED by a test rather than only by reading the handler:
  *
  *   D-44 mint-for-self — the session subject is the kernel's `userId` INPUT (the handler passes the verified
@@ -19,12 +19,12 @@ import {
   type CreateSessionDeps,
   type CreateSessionInput,
   type JtiRecord,
-} from "../../../../../supabase/functions/auth-session/session-verify";
+} from "../../../../../supabase/functions/_shared/session/session-verify";
 import {
   computeSessionDeadlines,
   isErr,
   type DpopProofClaims,
-} from "../../../../../supabase/functions/auth-session/session-domain";
+} from "../../../../../supabase/functions/_shared/session/session-domain";
 
 const NOW = 1_000_000_000;
 const URL = "https://www.techfleet.network/functions/v1/auth-session";

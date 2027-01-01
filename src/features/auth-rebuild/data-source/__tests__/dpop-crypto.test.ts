@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Unit tests for the edge WebCrypto DPoP adapter (supabase/functions/auth-session/dpop-crypto.ts).
+ * Unit tests for the edge WebCrypto DPoP adapter (supabase/functions/_shared/session/dpop-crypto.ts).
  *
  * The test lives under src/ (vitest's include root) and imports the edge file by relative path — the same
  * cross-boundary pattern the cucumber step defs use. It runs in the `node` environment so the global
@@ -14,11 +14,11 @@ import {
   hashSecret,
   generateReferenceParts,
   generateNonce,
-} from "../../../../../supabase/functions/auth-session/dpop-crypto";
+} from "../../../../../supabase/functions/_shared/session/dpop-crypto";
 import {
   parseReference,
   formatReference,
-} from "../../../../../supabase/functions/auth-session/session-domain";
+} from "../../../../../supabase/functions/_shared/session/session-domain";
 
 const enc = new TextEncoder();
 

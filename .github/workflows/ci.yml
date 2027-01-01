@@ -1113,7 +1113,9 @@ jobs:
             supabase/functions/_shared/public-visibility.test.ts \
             supabase/functions/_shared/public-feed-contract.test.ts \
             supabase/functions/public-class-detail/lib.test.ts \
-            supabase/functions/auth-session/session.test.ts
+            supabase/functions/auth-session/session.test.ts \
+            supabase/functions/auth-data/data-access.test.ts \
+            supabase/functions/auth-data/narrow-db.test.ts
 
   dependency-review:
     runs-on: ubuntu-latest

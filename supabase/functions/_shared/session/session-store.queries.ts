@@ -19,7 +19,7 @@ import type {
   StoredSession,
 } from "./session-verify.ts";
 import type { SessionAudience } from "./session-domain.ts";
-import { auditEdgeEvent } from "../_shared/audit.ts";
+import { auditEdgeEvent } from "../audit.ts";
 
 interface AuthSessionRow {
   lookup_id: string;
@@ -88,7 +88,16 @@ export interface SessionStoreQueries extends SessionStorePort {
   revokeSession(lookupId: string, reason: string): Promise<boolean>;
 }
 
-export function createSessionStoreQueries(admin: SupabaseClient): SessionStoreQueries {
+/**
+ * Build the session-store adapter. `ownerFn` is the edge function that owns this instance (defaults to
+ * "auth-session" for the session plane); it labels the best-effort write-failure audit, so a nonce-write
+ * failure triggered by a request to `auth-data` traces to `auth-data`, not to the session endpoint — the
+ * store is now shared across both planes.
+ */
+export function createSessionStoreQueries(
+  admin: SupabaseClient,
+  ownerFn: string = "auth-session"
+): SessionStoreQueries {
   return {
     async findByLookupId(lookupId: string): Promise<SessionLookup> {
       const { data, error } = await admin
@@ -141,7 +150,7 @@ export function createSessionStoreQueries(admin: SupabaseClient): SessionStoreQu
           .is("revoked_at", null);
         if (error) {
           void auditEdgeEvent(admin, {
-            fn: "auth-session",
+            fn: ownerFn,
             event: "auth_session_state_write_failed",
             table: "auth_sessions",
             userId: null,
@@ -152,7 +161,7 @@ export function createSessionStoreQueries(admin: SupabaseClient): SessionStoreQu
         }
       } catch (e) {
         void auditEdgeEvent(admin, {
-          fn: "auth-session",
+          fn: ownerFn,
           event: "auth_session_state_write_failed",
           table: "auth_sessions",
           userId: null,
