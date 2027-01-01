@@ -1,6 +1,6 @@
 # ADR 0049 — Session timeout is idle-only with one owner and a bounded backstop
 
-- Status: Accepted
+- Status: Superseded by ADR 20261108-auth-sessions-hardened-c.md (2026-11-08) — session limits (idle and absolute) become server-enforced on the session store (D-23), replacing the client-owned idle policy here. Originally Accepted.
 - Date: 2026-09-18
 - Deciders: TechFleet (owner)
 - Related: `src/lib/session-timeout-policy.ts` (the single owner this creates), `src/lib/security.ts` (`getSessionPolicyFailureReason` — the pure mechanism), `src/features/auth/services/session.service.ts` (silent backstop enforcement), `src/components/IdleTimeoutGuard.tsx` + `src/hooks/use-idle-timeout.ts` (the warned in-session timer), `src/lib/session-activity.ts` (cross-tab activity tracker), `scripts/ci/check-session-timeout-single-owner.mjs` (the mechanical guard), `06-auth-flow-lockdown.skill.md` (frozen-auth protocol this change followed). Skills: `owasp-secure-coding-bdd`, `sre-operational-readiness`.
