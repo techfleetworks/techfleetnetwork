@@ -56,6 +56,11 @@ export const REASON_CODES = [
   "network_error",
   "service_unavailable",
   "account_exists",
+  // Session-lifecycle member-facing sign-out reasons (Feature 3.3; D-23/D-72). DRAFT pending owner
+  // review via CODEOWNERS on this file — added beyond the original 19-code login superset because the
+  // rebuild's session-end screens (Feature 1.10) render an idle vs absolute message keyed by reason.
+  "session_idle_timeout",
+  "session_absolute_limit",
   "unexpected",
 ] as const;
 

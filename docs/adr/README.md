@@ -61,6 +61,7 @@ would break existing links). Reference a legacy ADR as `ADR-NNNN`, a date ADR as
 | [20261231](20261231-apply-workflow-repair-revert-mode.md)         | Add a `repair-revert` mode to the prod migration applier (clears an orphan ledger row)                            | Accepted           |
 | [20270101](20270101-auth-rebuild-data-proxy-endpoint.md)          | Auth rebuild 05b-ii: inert BFF data-proxy endpoint on a shared session verifier + JWT posture                     | Accepted           |
 | [20270101](20270101-auth-revocation-decision-bdd-executable.md)   | Extract the server revocation verdict as a pure decision; make its @security scenarios executable (Feature 5.2)   | Accepted           |
+| [20270101](20270101-auth-session-lifecycle-decision.md)           | Session-lifecycle classification as a pure decision over the lifetime math; 2 scenarios executable (Feature 3.3)  | Accepted           |
 
 The first block of ADRs covers the **Hand-Off Production System + SPF data-layer migration** work
 (0008 to 0012 exist in this directory as well). **0015** is the design-system ADR (MUI-owned layer).

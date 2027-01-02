@@ -90,9 +90,18 @@ describe("reason-code registry (Feature 1.9, D-6/D-70)", () => {
   });
 
   // ---- TR-7 / D-41: this one list replaces the old 19-code and 18-code lists ----
+  //
+  // Feature 3.3 DRAFT (pending owner review via CODEOWNERS on this reason-codes/ path): two
+  // member-facing session-lifecycle sign-out reasons extend the unified list BEYOND the legacy
+  // 19-code superset, because the session-end screens render an idle vs absolute message keyed by
+  // reason. The closed list is still pinned EXACTLY here (legacy 19 + these enumerated additions),
+  // so an accidental, misspelled, or unreviewed code — or a dropped legacy code — still fails RC-009.
+  const SESSION_LIFECYCLE_DRAFT_CODES = ["session_idle_timeout", "session_absolute_limit"] as const;
 
-  it("RC-009: the closed list equals the old DOMAIN 19-code list (the superset it unifies to)", () => {
-    expect([...REASON_CODES].sort()).toEqual([...AUTH_ERROR_CODES].sort());
+  it("RC-009: the closed list equals the legacy 19-code list plus the enumerated session-lifecycle additions", () => {
+    expect([...REASON_CODES].sort()).toEqual(
+      [...AUTH_ERROR_CODES, ...SESSION_LIFECYCLE_DRAFT_CODES].sort()
+    );
   });
 
   it("RC-010: the old auth-broker 18-code list is a strict subset of the closed list", () => {
