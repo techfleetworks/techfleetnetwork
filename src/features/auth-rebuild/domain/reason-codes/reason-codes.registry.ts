@@ -145,6 +145,24 @@ const decidedReasonCodes: ReasonCodeEntry[] = [
     cause: "person", // the person tried to sign up with an email that already has an account.
   },
   {
+    // DRAFT (Feature 3.3, D-23/D-72) — owner-reviewed via CODEOWNERS. Message wording is a first
+    // draft; the owner refines the copy. No duration in the text: 8h lives once in the D-72 registry.
+    // NOTE: the token "session_idle_timeout" also names a legacy AccountActivity EVENT in the
+    // strangler world (src/lib/account-activity.ts) — a SEPARATE vocabulary with a different owner.
+    // This is the member-facing reason code, not that event; keep the two namespaced, do not merge.
+    code: "session_idle_timeout",
+    message:
+      "You were signed out after a stretch of inactivity. Sign in to pick up where you left off.",
+    cause: "system", // our protective idle bound ended it — like account_locked, and non-punitive per D-72; never the person's.
+  },
+  {
+    // DRAFT (Feature 3.3, D-23/D-72) — owner-reviewed via CODEOWNERS. First-draft copy; no 30d in the text (D-72 owns it).
+    code: "session_absolute_limit",
+    message:
+      "For your security, signing in again is needed from time to time. Please sign in to continue.",
+    cause: "system", // our absolute backstop ended it — our-system mechanism, non-punitive; never the person's.
+  },
+  {
     code: "unexpected",
     message: "Something went wrong on our end. Please try again.",
     cause: "system", // TR-2: the catch-all / unknown code MUST count as our system.
