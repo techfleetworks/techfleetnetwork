@@ -65,6 +65,7 @@ would break existing links). Reference a legacy ADR as `ADR-NNNN`, a date ADR as
 | [20270101](20270101-auth-rebuild-feature-3p3-requirement-registration.md) | Register Feature 3.3 (59 owner scenarios) into the enforced requirement ledger (snapshot + map), all deferred to the session-lifecycle flow                                   | Accepted           |
 | [20270101](20270101-auth-rebuild-quantum-safe-posture.md)                 | Quantum-safe posture for the auth rebuild: crypto-agility, AES-256-GCM at rest, ES256/DPoP tokens, transit verify (documented, gates deferred)                                | Accepted           |
 | [20270102](20270102-auth-rebuild-sec3-fragment-strip.md)                  | SEC-3: the rebuild strips login tokens from the URL fragment and never consumes a session from the address (Feature 3.3 Task 6; pure module, unit-proven, scenarios @pending) | Accepted           |
+| [20270102](20270102-auth-rebuild-tab-coordination.md)                     | Cross-tab session coordination reducer (Feature 3.3 Task 4): pure decision, channel holds no authority, strictly-newer reference adoption; scenarios @pending                 | Accepted           |
 
 The first block of ADRs covers the **Hand-Off Production System + SPF data-layer migration** work
 (0008 to 0012 exist in this directory as well). **0015** is the design-system ADR (MUI-owned layer).
