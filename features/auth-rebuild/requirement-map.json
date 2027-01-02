@@ -216,6 +216,12 @@
       "title": "Finish joining for stuck members",
       "expectedScenarioCount": 23,
       "note": "Feature 2.5 (D-21 A+B+C / D-20 / D-26 + the Task-7 reminders decision). ALL of 2.5 is owner-decided as of 2026-12-13 (D-21-C + reminders decided that day). PR 12 ships the member-routing slice (Tasks 1–4) executable now in finish-joining.feature via the pure finish-joining-decider + stuck-accounts (14 scenarios: stuck sign-in / sign-up-again / forgot-password / one-time email all issue a fresh code and KEEP the account+password; admin resend; the stuck-account health-view count; the one-time-email batch plan). The 7 cleanup/bot scenarios (0016, 0634–0637, 0639, 0640) are now EXECUTABLE (PR 12b) via the pure cleanup-decider (delete/keep eligibility, fail-closed) + cleanup-accounts (bounded batch + PII-free health view) under auth-cleanup.steps.ts: the DESTRUCTIVE 30-day hard-delete (D-21-C — never-confirmed, never-signed-in, emailed, past-window; audited, idempotent, dry-run-first, INERT behind the OFF flags) with 0636 the critical @security guard. The day-3/7/14 reminder cadence (Task 7) is settings-as-code and the extra deletion guards (never a signed-in account; never before the email; a mis-set cap deletes nothing) are proven at the UNIT layer — executable @auth BDD for the reminder series and those guards awaits owner-assigned AUTH-BDD ids and is flagged. By rule C the ticket stays in-progress ONLY because two ticket-listed ids still have NO authored scenario (below). Two ticket-listed ids have NO authored scenario on the Notion Use Cases page and are flagged to the owner for reconciliation: 0641 (cleanup-failure alerting, deferred decision D-15 — alerting out of scope) and 0032 (listed among pass-now but no body exists; owed, tracked to the auth-finish-joining program). ADR 20261213-auth-rebuild-finish-joining. Inert behind the existing OFF cutover flags (no new flag)."
+    },
+    "3.3": {
+      "status": "in-progress",
+      "title": "Sessions that last",
+      "expectedScenarioCount": 59,
+      "note": "Feature 3.3 (Epic 3, build order 14; D-23/D-43/D-72). Owns 59 scenarios across 10 use cases on the Auth Refactor Use Cases/BDD page. REGISTERED from the owner ticket (Notion '3.3 Sessions that last', fetched 2026-12-14), which the enforced map previously omitted entirely; the session-lifecycle feature file's draft ids were never the authoritative set. All 59 are DEFERRED to the session-lifecycle flow (D-5 build step 2): the flow is @pending, so Rule A holds, and each flips executable when 3.3 is rebuilt. Per the owner ticket, 19 of the 59 also need work from later tickets (3.6, 5.1, 1.4, 1.10, 1.12, 3.4), and Tasks 7-10 (the Realtime channel scenarios) depend on the still-open D-43 Realtime-identity gap; Technical Requirements are not written yet. By rule C the ticket is in-progress."
     }
   },
   "scenarios": [
@@ -1895,6 +1901,596 @@
       "audience": "admin",
       "title": "Hundreds of accounts are stuck at once",
       "note": "NOT authored on the Notion Use Cases page (the list jumps 0031 -> 0033). The ticket lists it among pass-now scenarios but no scenario body exists. Owed work tracked to the auth-finish-joining program and FLAGGED TO THE OWNER for reconciliation — not invented as a body here."
+    },
+    {
+      "id": "AUTH-BDD-0310",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "My session refreshes quietly while I work"
+    },
+    {
+      "id": "AUTH-BDD-0311",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "I am warned before the idle limit and stay signed in"
+    },
+    {
+      "id": "AUTH-BDD-0313",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "I work in another tab while one tab sits idle"
+    },
+    {
+      "id": "AUTH-BDD-0314",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "Stay signed in in one tab closes the warning in every tab"
+    },
+    {
+      "id": "AUTH-BDD-0315",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "My laptop wakes from sleep within the limits"
+    },
+    {
+      "id": "AUTH-BDD-0316",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "A refresh never waits for a person check"
+    },
+    {
+      "id": "AUTH-BDD-0317",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "error",
+      "audience": "member",
+      "title": "The identity engine has a short error when my session refreshes"
+    },
+    {
+      "id": "AUTH-BDD-0318",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "error",
+      "audience": "member",
+      "title": "The refresh keeps failing past the retry deadline"
+    },
+    {
+      "id": "AUTH-BDD-0319",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I act one second before the idle limit"
+    },
+    {
+      "id": "AUTH-BDD-0320",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "The idle warning gives me at least 20 seconds"
+    },
+    {
+      "id": "AUTH-BDD-0321",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I can choose Stay signed in at least ten times"
+    },
+    {
+      "id": "AUTH-BDD-0322",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I come back before the idle limit"
+    },
+    {
+      "id": "AUTH-BDD-0323",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "If closed time counts as idle, I come back after the idle limit"
+    },
+    {
+      "id": "AUTH-BDD-0324",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "If closed time does not count as idle, I come back the next day"
+    },
+    {
+      "id": "AUTH-BDD-0325",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I reach the absolute limit while I work"
+    },
+    {
+      "id": "AUTH-BDD-0326",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I come back after the absolute limit"
+    },
+    {
+      "id": "AUTH-BDD-0327",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "negative",
+      "audience": "member",
+      "title": "I am signed out after the idle limit"
+    },
+    {
+      "id": "AUTH-BDD-0329",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Opening a new tab does not restart my session limits"
+    },
+    {
+      "id": "AUTH-BDD-0331",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Two tabs refresh at the same moment"
+    },
+    {
+      "id": "AUTH-BDD-0332",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "An idle sign out in one tab signs out every tab"
+    },
+    {
+      "id": "AUTH-BDD-0335",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "timeout",
+      "audience": "member",
+      "title": "The refresh request gets no answer"
+    },
+    {
+      "id": "AUTH-BDD-0336",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "I answer the idle warning with only a keyboard"
+    },
+    {
+      "id": "AUTH-BDD-0337",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "A screen reader announces the idle warning"
+    },
+    {
+      "id": "AUTH-BDD-0338",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin session follows the admin limits"
+    },
+    {
+      "id": "AUTH-BDD-0340",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "My Google session refreshes quietly while I work"
+    },
+    {
+      "id": "AUTH-BDD-0341",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "I am warned before the idle limit after Google sign in"
+    },
+    {
+      "id": "AUTH-BDD-0344",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "Google is not asked again when my session refreshes"
+    },
+    {
+      "id": "AUTH-BDD-0345",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "Google is down while I am signed in"
+    },
+    {
+      "id": "AUTH-BDD-0346",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "error",
+      "audience": "member",
+      "title": "A short error during a Google session refresh"
+    },
+    {
+      "id": "AUTH-BDD-0347",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "I come back to a Google session before the idle limit"
+    },
+    {
+      "id": "AUTH-BDD-0348",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "My Google session reaches the absolute limit"
+    },
+    {
+      "id": "AUTH-BDD-0352",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Signing back in with Google in one tab signs in every tab"
+    },
+    {
+      "id": "AUTH-BDD-0355",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "I answer the idle warning with a keyboard after Google sign in"
+    },
+    {
+      "id": "AUTH-BDD-0469",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Login tokens after the # sign are ignored"
+    },
+    {
+      "id": "AUTH-BDD-0470",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Login tokens after the # sign do not replace my session"
+    },
+    {
+      "id": "AUTH-BDD-0508",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "negative",
+      "audience": "member",
+      "title": "Login tokens never appear in the page address"
+    },
+    {
+      "id": "AUTH-BDD-0512",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "boundary",
+      "audience": "member",
+      "title": "My session ends at the session limit even in a new tab"
+    },
+    {
+      "id": "AUTH-BDD-0514",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "empty-overflow",
+      "audience": "member",
+      "title": "A refresh with an empty token is refused"
+    },
+    {
+      "id": "AUTH-BDD-0743",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "Login tokens in the address are removed before anything else reads them"
+    },
+    {
+      "id": "AUTH-BDD-0781",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "I log in in two tabs at once"
+    },
+    {
+      "id": "AUTH-BDD-0815",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "I come back after my token expired but within the limits"
+    },
+    {
+      "id": "AUTH-BDD-0819",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "A tab that was hidden past token expiry refreshes once"
+    },
+    {
+      "id": "AUTH-BDD-0823",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "No browser rule blocks start up calls"
+    },
+    {
+      "id": "AUTH-BDD-0830",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "A link with a login token in the address does not sign me in"
+    },
+    {
+      "id": "AUTH-BDD-0832",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Two tabs start at the same moment"
+    },
+    {
+      "id": "AUTH-BDD-0839",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "admin",
+      "title": "An admin's two step level stays after a start up refresh"
+    },
+    {
+      "id": "AUTH-BDD-0880",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "admin",
+      "title": "Two step stays passed after a token refresh"
+    },
+    {
+      "id": "AUTH-BDD-1086",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "Signed in members keep working while sign in is flooded"
+    },
+    {
+      "id": "AUTH-BDD-1173",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "happy",
+      "audience": "member",
+      "title": "My live notifications start after I sign in"
+    },
+    {
+      "id": "AUTH-BDD-1174",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "Live channels close when I sign out"
+    },
+    {
+      "id": "AUTH-BDD-1175",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "member",
+      "title": "An ended session stops getting live updates"
+    },
+    {
+      "id": "AUTH-BDD-1176",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "edge",
+      "audience": "member",
+      "title": "A token refresh updates the live channel"
+    },
+    {
+      "id": "AUTH-BDD-1177",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "error",
+      "audience": "member",
+      "title": "A live channel drops and reconnects with my current token"
+    },
+    {
+      "id": "AUTH-BDD-1178",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "negative",
+      "audience": "member",
+      "title": "A channel with no token gets no member data"
+    },
+    {
+      "id": "AUTH-BDD-1179",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "concurrency",
+      "audience": "member",
+      "title": "Signing out in one tab closes channels in every tab"
+    },
+    {
+      "id": "AUTH-BDD-1180",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "permission",
+      "audience": "member",
+      "title": "I get live updates only for my own rows"
+    },
+    {
+      "id": "AUTH-BDD-1181",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "timeout",
+      "audience": "member",
+      "title": "A live channel with an expired token is closed"
+    },
+    {
+      "id": "AUTH-BDD-1182",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "adverse",
+      "audience": "admin",
+      "title": "Admin health updates stop when the admin role is removed"
+    },
+    {
+      "id": "AUTH-BDD-1183",
+      "ticket": "3.3",
+      "status": "deferred",
+      "authorityType": "flow",
+      "authority": "session-lifecycle",
+      "category": "permission",
+      "audience": "admin",
+      "title": "Admin health channels need two step login"
     }
   ]
 }
