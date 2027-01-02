@@ -23,8 +23,9 @@
 
 /**
  * Secret-bearing token params: if ANY of these is present in the fragment, a login token is in the
- * address (`hadAuthTokens` is true). These are the values that are dangerous to leak and that
- * `detectSessionInUrl: true` would have consumed to mint a session.
+ * address (`hadAuthTokens` is true). These are the values that are dangerous to leak and that a
+ * URL-fragment session read (the legacy Supabase `detectSessionInUrl`, when enabled) would have
+ * consumed to mint a session.
  */
 export const AUTH_TOKEN_SECRET_KEYS: readonly string[] = Object.freeze([
   "access_token",
