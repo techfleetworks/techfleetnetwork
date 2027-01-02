@@ -1,0 +1,65 @@
+{
+  "date": "2027-01-02",
+  "ref": "feat/auth-rebuild-tab-coordination (vs origin/main)",
+  "scope": "Add one pure domain reducer decideTabCoordination (src/features/auth-rebuild/domain/session/tab-coordination.ts) for Feature 3.3 Task 4 (cross-tab session coordination; D-43). It maps (what a tab knows) + (a peer cross-tab message) to one action (sign_out/adopt_reference/close_idle_warning/ignore), encoding the decided 'channel holds no authority' rule: a signed-out tab is never revived by a peer message, and a reference is adopted only when strictly newer. Foundation-ahead-of-consumer by the session-lifecycle-decision precedent; the 7 Task 4 scenarios (0313,0314,0331,0332,0352,0781,0832) stay @pending. Ships 10 discriminating unit tests + ADR 20270102-auth-rebuild-tab-coordination.",
+  "files": [
+    "src/features/auth-rebuild/domain/session/tab-coordination.ts",
+    "src/features/auth-rebuild/domain/session/__tests__/tab-coordination.test.ts",
+    "docs/adr/20270102-auth-rebuild-tab-coordination.md",
+    "docs/adr/README.md"
+  ],
+  "matrix": {
+    "files": 1,
+    "questions": 4,
+    "cells": 4,
+    "findings": 3,
+    "note": "1 changed CODE file (tab-coordination.ts) x 4 questions. Test file n/a to the code matrix (cross-checked); ADR + README are docs. Fresh-context subagent (general-purpose, dispatched by judge-arch) returned PASS: 0 blocking, 3 LOW observations (2 on the module, 1 on README churn), none requiring a code change. All cells cleared with evidence.",
+    "questions_detail": {
+      "boundary": "cleared. decideTabCoordination is a pure (state,message)->action decision, no side effects, no formatting (tab-coordination.ts:70-87). The BroadcastChannel transport + side effects are left to the adapter.",
+      "ownership": "cleared. The reducer owns no data; it encodes the server store as the SOLE authority and never revives a signed-out tab or regresses a reference (tab-coordination.ts:15-19, 74-76). No mirrored state.",
+      "dependency": "cleared. The only import is `type LifecycleOutcome` from the same-folder peer session-lifecycle-decision (type-only, no cycle — the peer does not import back). Grep battery: rg for request/response/session/cookie/window/document/localStorage/broadcastchannel -> all hits are doc-comment prose (L2,9,10,15,16,21,27,42) + the L23 type import; ZERO code references. rg for fetch/new Response/Headers/axios/catch/Date.now/Math.random -> No matches. Pure & deterministic.",
+      "error-handling": "cleared (n/a). Total pure function: no throw, no catch, no I/O, no promises. Exhaustive switch over the 3 message kinds (TS narrows to never); no fall-through."
+    }
+  },
+  "grep_battery": [
+    "rg -n -i '(request|response|session|cookie|window|document|localStorage|broadcastchannel)' tab-coordination.ts -> hits on L2,9,10,15,16,21,27,42 ALL doc-comment prose + L23 `type LifecycleOutcome` import; ZERO code refs. CLEAN.",
+    "rg -n 'fetch\\(|new Response|Headers\\(|axios\\.|catch|Date\\.now|Math\\.random' tab-coordination.ts -> No matches. Pure/deterministic. CLEAN.",
+    "No-authority invariant: signed_out short-circuit (L74-76) returns BEFORE the kind switch, so no peer message revives a dead tab; adoption is strictly `>` (L83) so equal/lower version -> ignore:stale. Pinned by TC-007, TC-005. CLEAN.",
+    "Self-echo precedence: origin===selfTabId checked FIRST (L71), before the signed-out rule and the switch (TC-003, TC-008). CLEAN.",
+    "Duplication: no existing tab-coordination module in the rebuild (git grep broadcastchannel/cross-tab/storage-event found only an unrelated password-reset feature line). CLEAN."
+  ],
+  "findings": [
+    {
+      "id": "L1",
+      "question": "dependency",
+      "severity": "low",
+      "file": "src/features/auth-rebuild/domain/session/tab-coordination.ts",
+      "summary": "SignOutCause = Exclude<LifecycleOutcome,'active'> | 'manual' | 'revoked' auto-widens if a future outcome is added to LifecycleOutcome, without a review at this site.",
+      "evidence": "tab-coordination.ts:30 derives SignOutCause from the peer type LifecycleOutcome.",
+      "resolution": "NO CHANGE NEEDED. The auto-widen is the intended, correct behaviour: a new member-facing lifecycle end SHOULD become a valid sign-out cause, and LifecycleOutcome is a closed 3-value type pinned by the reason-code registry (unlikely to grow silently). Recorded so a future LifecycleOutcome change is reviewed for its tab-coordination effect."
+    },
+    {
+      "id": "L2",
+      "question": "error-handling",
+      "severity": "low",
+      "file": "src/features/auth-rebuild/domain/session/tab-coordination.ts",
+      "summary": "The exhaustive switch over message.kind has no explicit assertNever backstop; adding a 4th kind surfaces only as a function-level 'not all paths return' type error.",
+      "evidence": "tab-coordination.ts:77-86 switch returns per case; TS already narrows the default to never.",
+      "resolution": "NO CHANGE NEEDED (already type-safe; matches the sibling session-lifecycle-decision.ts style, which uses a plain returning branch chain with no assertNever). Adding assertNever here would be more than the surrounding code does (over-engineering); TS already blocks a missing case at compile time."
+    },
+    {
+      "id": "L3",
+      "question": "boundary",
+      "severity": "low",
+      "file": "docs/adr/README.md",
+      "summary": "The README diff is larger than one row because prettier reflowed the table columns; the only semantic change is the one added index row.",
+      "evidence": "git diff README.md shows column-width reflow; the sole content add is the 20270102-auth-rebuild-tab-coordination row.",
+      "resolution": "NO CHANGE NEEDED. Prettier reflow is the repo's formatter (prettier --check clean). Noted so a reviewer does not hunt for a hidden edit."
+    }
+  ],
+  "advisories_fixed": [],
+  "mechanical_gate": "npm run check:architecture (arch-gate --changed) -> PASS, 0 violations, exit 0 on the 2 staged .ts files.",
+  "other_gates": "vitest run tab-coordination.test.ts -> 10/10 passed; MUTATION PROOF: flipping the refresh rule `referenceVersion > state.referenceVersion` to `>=` reds 1 of 10 (TC-005, equal/older-is-stale), restore greens 10; tsc --noEmit exit 0; prettier --check clean; check-adr-number-collision exit 0 (two 20270102 ADRs, no number collision); ALL critical-lane gates run locally -> check-auth-url-token-discipline / check-crypto-cipher-policy / check-jwt-alg-hardening / check-auth-requirement-traceability all OK; traceability unchanged (244/9). All 2027-01-02.",
+  "review_mode": "fresh-context subagent (general-purpose) dispatched by judge-arch over the changed code file x 4 questions + grep battery + disconfirming hunt (no-authority invariant, self-echo precedence, switch exhaustiveness, SignOutCause reuse, scenario coverage); PASS, 3 LOW observations, none requiring a code change.",
+  "verdict": "PASS -- 0 blocking findings; 3 LOW observations recorded with reasons (no code change needed). Source module + tests matrix-clean; pure, conservative, mutation-proven reducer."
+}
